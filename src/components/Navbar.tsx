@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { dataStore } from '@/lib/data-store';
-import { logoutAction } from '@/app/actions/auth-actions';
+import { logoutAction, demoLoginAction } from '@/app/actions/auth-actions';
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
@@ -42,6 +42,7 @@ export const Navbar: React.FC = () => {
     try {
       setDemoLoading(true);
       await dataStore.loadDemoProject();
+      await demoLoginAction();
       quickDemoLogin();
       router.push('/projects/demo-proj-2bhk-delhi');
       router.refresh();

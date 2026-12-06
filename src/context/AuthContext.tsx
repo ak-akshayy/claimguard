@@ -53,7 +53,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         }
       } else {
-        // Local mode: check stored demo user
+        // Local mode: only restore user if explicitly signed in or demo-logged-in
         const stored = typeof window !== 'undefined' ? localStorage.getItem('claimguard_auth_user') : null;
         if (stored) {
           try {
@@ -62,18 +62,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setUser(null);
           }
         } else {
-          // Auto log in with demo contractor for seamless experience
-          const demoUser: UserProfile = {
-            id: DEMO_CONTRACTOR.id,
-            email: DEMO_CONTRACTOR.email,
-            full_name: DEMO_CONTRACTOR.full_name,
-            business_name: DEMO_CONTRACTOR.business_name,
-            phone: DEMO_CONTRACTOR.phone,
-          };
-          setUser(demoUser);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('claimguard_auth_user', JSON.stringify(demoUser));
-          }
+          setUser(null);
         }
       }
       setLoading(false);

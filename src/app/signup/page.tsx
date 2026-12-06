@@ -6,10 +6,12 @@ import { useRouter } from 'next/navigation';
 import { HardHat, ArrowRight, Building, Phone, Mail, Lock, User, AlertCircle } from 'lucide-react';
 import { signupAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
+import { isSupabaseEnvMissing } from '@/lib/supabase/client';
 
 export default function SignupPage() {
   const router = useRouter();
   const { isLiveSupabase } = useAuth();
+  const missingEnv = isSupabaseEnvMissing();
 
   const [fullName, setFullName] = useState('');
   const [businessName, setBusinessName] = useState('');
@@ -65,6 +67,15 @@ export default function SignupPage() {
             Start protecting extra renovation &amp; construction work claims.
           </p>
         </div>
+
+        {missingEnv && (
+          <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Supabase environment variables are missing. Copy <code className="font-mono bg-amber-100 px-1 rounded">.env.example</code> to <code className="font-mono bg-amber-100 px-1 rounded">.env.local</code> and fill in the values.
+            </span>
+          </div>
+        )}
 
         {error && (
           <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-start gap-2">

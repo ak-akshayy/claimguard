@@ -4,16 +4,19 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { HardHat, Sparkles, ArrowRight, Lock, Mail, AlertCircle } from 'lucide-react';
-import { loginAction } from '@/app/actions/auth-actions';
+import { loginAction, demoLoginAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
+import { isSupabaseEnvMissing } from '@/lib/supabase/client';
 
 export default function LoginPage() {
   const router = useRouter();
   const { quickDemoLogin, isLiveSupabase } = useAuth();
+  const missingEnv = isSupabaseEnvMissing();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,10 +39,23 @@ export default function LoginPage() {
     }
   };
 
-  const handleDemoSignIn = () => {
-    quickDemoLogin();
-    router.push('/dashboard');
-    router.refresh();
+  const handleDemoSignIn = async () => {
+    setError(null);
+    setDemoLoading(true);
+    try {
+      const res = await demoLoginAction();
+      if (res.success) {
+        quickDemoLogin();
+        router.push('/dashboard');
+        router.refresh();
+      } else {
+        setError(res.error || 'Failed to sign in to demo account.');
+      }
+    } catch {
+      setError('Failed to start demo session.');
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   return (
@@ -56,6 +72,15 @@ export default function LoginPage() {
             Sign in to manage projects, verify variations, and safeguard claims.
           </p>
         </div>
+
+        {missingEnv && (
+          <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Supabase environment variables are missing. Copy <code className="font-mono bg-amber-100 px-1 rounded">.env.example</code> to <code className="font-mono bg-amber-100 px-1 rounded">.env.local</code> and fill in the values.
+            </span>
+          </div>
+        )}
 
         {error && (
           <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-start gap-2">
@@ -122,11 +147,12 @@ export default function LoginPage() {
 
         <button
           onClick={handleDemoSignIn}
+          disabled={demoLoading}
           type="button"
-          className="w-full bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+          className="w-full bg-brand-50 hover:bg-brand-100 disabled:opacity-60 text-brand-700 border border-brand-200 font-bold py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
         >
           <Sparkles className="w-4 h-4 text-brand-600" />
-          Continue as Demo Contractor
+          {demoLoading ? 'Opening Demo...' : 'Continue as Demo Contractor'}
         </button>
 
         <p className="text-center text-xs text-slate-500 mt-6">
