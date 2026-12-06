@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { dataStore } from '@/lib/data-store';
+import { ClientDecision } from '@/types/database';
+import { clientDecisionSchema } from '@/lib/validations';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+interface RouteContext {
+  params: Promise<{ token: string }>;
+}
+
+export async function GET(req: NextRequest, context: RouteContext) {
+  try {
+    const { token } = await context.params;
+
+    if (!token || typeof token !== 'string' || token.trim().length === 0) {
+      return NextResponse.json({ success: false, error: 'Approval token is required.' }, { status: 400 });
+    }
+
+    const data = await dataStore.getVariationByApprovalToken(token);
+
+    if (!data) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'This approval link is invalid or has expired (links expire after 7 days). Please contact your contractor for an updated link.',
+        },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      ...data,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Error fetching approval variation';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest, context: RouteContext) {
+  try {
+    const { token } = await context.params;
+    const body = await req.json();
+
+    const validationResult = clientDecisionSchema.safeParse({
+      token,
+      decision: body.decision,
+      comment: body.comment,
+    });
+
+    if (!validationResult.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Validation failed',
+          issues: validationResult.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const { decision, comment } = validationResult.data;
+    const result = await dataStore.submitClientDecision(token, decision as ClientDecision, comment || '');
+
+    if (!result.success) {
+      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      decision,
+      message: `Your response (${decision}) has been securely recorded. Your contractor has been notified.`,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Error processing decision';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}

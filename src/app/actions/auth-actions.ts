@@ -1,0 +1,212 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { isLiveSupabaseConfigured } from '@/lib/supabase/client';
+import { signupSchema, loginSchema } from '@/lib/validations';
+import { dataStore } from '@/lib/data-store';
+import { cookies } from 'next/headers';
+
+export interface AuthActionResult {
+  success: boolean;
+  error?: string;
+  fieldErrors?: Record<string, string[] | undefined>;
+}
+
+export async function signupAction(formData: unknown): Promise<AuthActionResult> {
+  const parsed = signupSchema.safeParse(formData);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: 'Please fix the errors in the form.',
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const { email, password, full_name, business_name, phone } = parsed.data;
+
+  if (isLiveSupabaseConfigured()) {
+    const supabase = await createClient();
+
+    // 1. Create auth user with metadata
+    const { data: authData, error: authError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name,
+          business_name: business_name || '',
+          phone: phone || '',
+        },
+      },
+    });
+
+    if (authError) {
+      if (
+        authError.message.toLowerCase().includes('already registered') ||
+        authError.message.toLowerCase().includes('unique constraint') ||
+        authError.message.toLowerCase().includes('user already exists')
+      ) {
+        return {
+          success: false,
+          error: 'An account with this email address already exists. Please log in.',
+        };
+      }
+      return {
+        success: false,
+        error: authError.message || 'Failed to create user account.',
+      };
+    }
+
+    const userId = authData.user?.id;
+    if (userId) {
+      // 2. Ensure profile row exists in profiles table
+      const { error: profileError } = await supabase.from('profiles').upsert({
+        id: userId,
+        full_name,
+        business_name: business_name || '',
+        phone: phone || '',
+      });
+
+      if (profileError) {
+        console.error('Error creating profile row:', profileError);
+      }
+    }
+
+    return { success: true };
+  }
+
+  // Fallback demo / local mock mode
+  const cookieStore = await cookies();
+  const demoUserId = 'contractor_' + Math.random().toString(36).substring(2, 9);
+  const profile = {
+    id: demoUserId,
+    email,
+    full_name,
+    business_name: business_name || 'Construction Services',
+    phone: phone || '',
+    created_at: new Date().toISOString(),
+  };
+
+  await dataStore.updateProfile(profile);
+
+  // Set mock session cookie so middleware/server components recognize the user
+  cookieStore.set('claimguard_mock_session', JSON.stringify(profile), {
+    path: '/',
+    httpOnly: true,
+    maxAge: 60 * 60 * 24 * 7,
+  });
+
+  return { success: true };
+}
+
+export async function loginAction(formData: unknown): Promise<AuthActionResult> {
+  const parsed = loginSchema.safeParse(formData);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: 'Please enter a valid email and password.',
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const { email, password } = parsed.data;
+
+  if (isLiveSupabaseConfigured()) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      if (
+        error.message.toLowerCase().includes('invalid login credentials') ||
+        error.message.toLowerCase().includes('invalid grant')
+      ) {
+        return {
+          success: false,
+          error: 'Incorrect email or password. Please verify your credentials.',
+        };
+      }
+      return {
+        success: false,
+        error: error.message || 'Login failed. Please try again.',
+      };
+    }
+
+    return { success: true };
+  }
+
+  // Fallback demo / local mode
+  const cookieStore = await cookies();
+  const profile = {
+    id: 'contractor_' + Math.random().toString(36).substring(2, 9),
+    email,
+    full_name: email.split('@')[0],
+    business_name: `${email.split('@')[0]} Enterprises`,
+    phone: '+91 98000 00000',
+    created_at: new Date().toISOString(),
+  };
+
+  await dataStore.updateProfile(profile);
+
+  cookieStore.set('claimguard_mock_session', JSON.stringify(profile), {
+    path: '/',
+    httpOnly: true,
+    maxAge: 60 * 60 * 24 * 7,
+  });
+
+  return { success: true };
+}
+
+export async function logoutAction(): Promise<AuthActionResult> {
+  if (isLiveSupabaseConfigured()) {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.delete('claimguard_mock_session');
+
+  return { success: true };
+}
+
+export async function demoLoginAction(): Promise<AuthActionResult> {
+  if (isLiveSupabaseConfigured()) {
+    const demoEmail = process.env.DEMO_USER_EMAIL;
+    const demoPassword = process.env.DEMO_USER_PASSWORD;
+    if (demoEmail && demoPassword) {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: demoEmail,
+        password: demoPassword,
+      });
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    }
+    return {
+      success: false,
+      error: 'Demo account is not configured for live Supabase mode. Please sign in or sign up.',
+    };
+  }
+
+  const cookieStore = await cookies();
+  const profile = {
+    id: 'contractor-demo-uuid',
+    email: 'rajesh@apexrenovations.in',
+    full_name: 'Rajesh Kumar',
+    business_name: 'Apex Renovation & Interiors',
+    phone: '+91 98101 23456',
+    created_at: new Date().toISOString(),
+  };
+
+  cookieStore.set('claimguard_mock_session', JSON.stringify(profile), {
+    path: '/',
+    httpOnly: true,
+    maxAge: 60 * 60 * 24 * 7,
+  });
+
+  return { success: true };
+}
