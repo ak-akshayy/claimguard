@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { createClient } from './supabase/server';
 import { isLiveSupabaseConfigured } from './supabase/client';
+import { verifySessionCookie } from './session-cookie';
 import { dataStore } from './data-store';
 import {
   Profile,
@@ -76,18 +77,17 @@ export async function getCurrentUserProfile(): Promise<Profile | null> {
     return profile as Profile;
   }
 
-  // Local / demonstration fallback: check cookie first then dataStore
+  // Local / demonstration fallback: verify signed mock session cookie
   const cookieStore = await cookies();
   const mockCookie = cookieStore.get('claimguard_mock_session');
   if (mockCookie?.value) {
-    try {
-      return JSON.parse(mockCookie.value) as Profile;
-    } catch {
-      // fallback
+    const verified = await verifySessionCookie<Profile>(mockCookie.value);
+    if (verified?.id) {
+      return verified;
     }
   }
 
-  return (await dataStore.getCurrentProfile()) as Profile;
+  return null;
 }
 
 /**

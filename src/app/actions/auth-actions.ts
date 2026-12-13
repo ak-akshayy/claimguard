@@ -5,6 +5,7 @@ import { isLiveSupabaseConfigured } from '@/lib/supabase/client';
 import { signupSchema, loginSchema } from '@/lib/validations';
 import { dataStore } from '@/lib/data-store';
 import { cookies } from 'next/headers';
+import { signSessionCookie } from '@/lib/session-cookie';
 
 export interface AuthActionResult {
   success: boolean;
@@ -89,10 +90,13 @@ export async function signupAction(formData: unknown): Promise<AuthActionResult>
 
   await dataStore.updateProfile(profile);
 
-  // Set mock session cookie so middleware/server components recognize the user
-  cookieStore.set('claimguard_mock_session', JSON.stringify(profile), {
+  // Set signed mock session cookie so middleware/server components recognize the user
+  const signed = await signSessionCookie(profile);
+  cookieStore.set('claimguard_mock_session', signed, {
     path: '/',
     httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
     maxAge: 60 * 60 * 24 * 7,
   });
 
@@ -150,9 +154,12 @@ export async function loginAction(formData: unknown): Promise<AuthActionResult> 
 
   await dataStore.updateProfile(profile);
 
-  cookieStore.set('claimguard_mock_session', JSON.stringify(profile), {
+  const signed = await signSessionCookie(profile);
+  cookieStore.set('claimguard_mock_session', signed, {
     path: '/',
     httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
     maxAge: 60 * 60 * 24 * 7,
   });
 
@@ -202,9 +209,12 @@ export async function demoLoginAction(): Promise<AuthActionResult> {
     created_at: new Date().toISOString(),
   };
 
-  cookieStore.set('claimguard_mock_session', JSON.stringify(profile), {
+  const signed = await signSessionCookie(profile);
+  cookieStore.set('claimguard_mock_session', signed, {
     path: '/',
     httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
     maxAge: 60 * 60 * 24 * 7,
   });
 

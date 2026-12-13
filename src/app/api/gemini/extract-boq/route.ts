@@ -2,13 +2,32 @@ import { NextRequest, NextResponse } from 'next/server';
 import { extractBOQFromDocument } from '@/lib/gemini';
 import { createClient } from '@/lib/supabase/server';
 import { isLiveSupabaseConfigured } from '@/lib/supabase/client';
-import { assertProjectOwnership } from '@/lib/server-helpers';
+import { assertProjectOwnership, getCurrentUserProfile } from '@/lib/server-helpers';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    // 0. Rate limiting & mandatory authentication
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`extract-boq:${ip}`, 10, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many extraction requests. Please wait a moment and try again.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
+
+    const profile = await getCurrentUserProfile();
+    if (!profile) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: You must be signed in to extract a BOQ.' },
+        { status: 401 }
+      );
+    }
+
     const contentType = req.headers.get('content-type') || '';
 
     let base64Data = '';
@@ -47,14 +66,18 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // 3. Verify project ownership if projectId provided
-      if (projectId) {
-        try {
-          await assertProjectOwnership(projectId);
-        } catch (ownershipErr) {
-          const msg = ownershipErr instanceof Error ? ownershipErr.message : 'Project authorization failed.';
-          return NextResponse.json({ success: false, error: msg }, { status: 403 });
-        }
+      // 3. Require projectId and verify project ownership
+      if (!projectId) {
+        return NextResponse.json(
+          { success: false, error: 'Project ID is required for BOQ extraction.' },
+          { status: 400 }
+        );
+      }
+      try {
+        await assertProjectOwnership(projectId);
+      } catch (ownershipErr) {
+        const msg = ownershipErr instanceof Error ? ownershipErr.message : 'Project authorization failed.';
+        return NextResponse.json({ success: false, error: msg }, { status: 403 });
       }
 
       mimeType = 'application/pdf';
@@ -98,13 +121,17 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (projectId) {
-        try {
-          await assertProjectOwnership(projectId);
-        } catch (ownershipErr) {
-          const msg = ownershipErr instanceof Error ? ownershipErr.message : 'Project authorization failed.';
-          return NextResponse.json({ success: false, error: msg }, { status: 403 });
-        }
+      if (!projectId) {
+        return NextResponse.json(
+          { success: false, error: 'Project ID is required for BOQ extraction.' },
+          { status: 400 }
+        );
+      }
+      try {
+        await assertProjectOwnership(projectId);
+      } catch (ownershipErr) {
+        const msg = ownershipErr instanceof Error ? ownershipErr.message : 'Project authorization failed.';
+        return NextResponse.json({ success: false, error: msg }, { status: 403 });
       }
     }
 

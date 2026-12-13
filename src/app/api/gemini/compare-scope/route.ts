@@ -1,13 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { compareScopeWithBOQ } from '@/lib/gemini';
 import { ScopeItem } from '@/types/database';
-import { assertProjectOwnership } from '@/lib/server-helpers';
+import { assertProjectOwnership, getCurrentUserProfile } from '@/lib/server-helpers';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`compare-scope:${ip}`, 20, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many comparison requests. Please wait a moment and try again.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
+
+    const profile = await getCurrentUserProfile();
+    if (!profile) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: You must be signed in to compare scope.' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const { clientRequest, boqItems, projectId } = body as {
       clientRequest: string;
@@ -29,14 +47,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify contractor owns the project if projectId provided
-    if (projectId) {
-      try {
-        await assertProjectOwnership(projectId);
-      } catch (authErr) {
-        const msg = authErr instanceof Error ? authErr.message : 'Unauthorized access to project.';
-        return NextResponse.json({ success: false, error: msg }, { status: 403 });
-      }
+    // Require projectId and verify contractor owns the project
+    if (!projectId) {
+      return NextResponse.json(
+        { success: false, error: 'Project ID is required for scope comparison.' },
+        { status: 400 }
+      );
+    }
+    try {
+      await assertProjectOwnership(projectId);
+    } catch (authErr) {
+      const msg = authErr instanceof Error ? authErr.message : 'Unauthorized access to project.';
+      return NextResponse.json({ success: false, error: msg }, { status: 403 });
     }
 
     const comparison = await compareScopeWithBOQ(clientRequest.trim(), boqItems);

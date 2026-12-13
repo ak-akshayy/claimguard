@@ -191,7 +191,7 @@ export async function generateApprovalLinkAction(variationId: string) {
     const { error } = await supabase
       .from('variations')
       .update({
-        approval_token: rawToken,
+        approval_token: null,
         approval_token_hash: tokenHash,
         approval_token_expires_at: expiresAt,
         status: 'awaiting_approval',
@@ -577,16 +577,18 @@ export async function uploadCompletionEvidenceAction(
           const storagePath = `variations/${variation.id}/completion_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
           const { error: uploadErr } = await supabase.storage
-            .from('documents')
+            .from('project-documents')
             .upload(storagePath, buffer, {
               contentType: photo.type,
               upsert: true,
             });
 
           if (!uploadErr) {
-            const { data: urlData } = supabase.storage.from('documents').getPublicUrl(storagePath);
-            if (urlData?.publicUrl) {
-              publicUrl = urlData.publicUrl;
+            const { data: signedData } = await supabase.storage
+              .from('project-documents')
+              .createSignedUrl(storagePath, 60 * 60 * 24 * 7);
+            if (signedData?.signedUrl) {
+              publicUrl = signedData.signedUrl;
             }
           }
         }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { dataStore } from '@/lib/data-store';
 import { ClientDecision } from '@/types/database';
 import { clientDecisionSchema } from '@/lib/validations';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,15 @@ interface RouteContext {
 
 export async function GET(req: NextRequest, context: RouteContext) {
   try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`approval-get:${ip}`, 30, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many requests. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
+
     const { token } = await context.params;
 
     if (!token || typeof token !== 'string' || token.trim().length === 0) {
@@ -42,6 +52,15 @@ export async function GET(req: NextRequest, context: RouteContext) {
 
 export async function POST(req: NextRequest, context: RouteContext) {
   try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`approval-post:${ip}`, 10, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many submission attempts. Please wait a minute and try again.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
+
     const { token } = await context.params;
     const body = await req.json();
 

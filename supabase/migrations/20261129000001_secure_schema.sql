@@ -520,7 +520,7 @@ BEGIN
     FROM public.variations v
     JOIN public.projects p ON p.id = v.project_id
     JOIN public.profiles pr ON pr.id = p.contractor_id
-    WHERE (v.approval_token_hash = token_hash OR v.approval_token = token)
+    WHERE v.approval_token_hash = token_hash
       AND v.approval_token_expires_at > TIMEZONE('utc'::text, NOW());
 
     RETURN result;
@@ -549,10 +549,10 @@ DECLARE
 BEGIN
     token_hash := encode(digest(token, 'sha256'), 'hex');
 
-    -- Find matching active variation
+    -- Find matching active variation (hashed token comparison only)
     SELECT * INTO target_var
     FROM public.variations
-    WHERE (approval_token_hash = token_hash OR approval_token = token)
+    WHERE approval_token_hash = token_hash
       AND approval_token_expires_at > TIMEZONE('utc'::text, NOW());
 
     IF target_var IS NULL THEN

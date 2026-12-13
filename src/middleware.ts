@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { verifySessionCookie } from '@/lib/session-cookie';
 
 const PROTECTED_PREFIXES = ['/dashboard', '/projects', '/variations', '/requests'];
 const AUTH_ROUTES = ['/login', '/signup'];
@@ -69,10 +70,13 @@ export async function middleware(request: NextRequest) {
       isAuthenticated = false;
     }
   } else {
-    // Local / demo mode: check mock session cookie
+    // Local / demo mode: verify signed mock session cookie
     const mockSession = request.cookies.get('claimguard_mock_session');
     if (mockSession?.value) {
-      isAuthenticated = true;
+      const verified = await verifySessionCookie<{ id: string }>(mockSession.value);
+      if (verified?.id) {
+        isAuthenticated = true;
+      }
     }
   }
 
