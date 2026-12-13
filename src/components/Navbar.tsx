@@ -67,12 +67,12 @@ export const Navbar: React.FC = () => {
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 group">
             <Image
-              src="/varytrail-logo.jpg"
+              src="/varytrail-logo.png"
               alt="VaryTrail logo"
-              width={136}
-              height={40}
+              width={144}
+              height={42}
               priority
-              className="h-9 w-auto rounded-lg object-contain bg-black px-1.5 py-0.5 shadow-sm group-hover:opacity-95 transition-opacity"
+              className="h-9 w-auto rounded-xl object-contain bg-navy-900 px-2.5 py-1 shadow-sm group-hover:opacity-95 transition-opacity"
             />
             <div className="hidden sm:block">
               <div className="flex items-center gap-1.5">

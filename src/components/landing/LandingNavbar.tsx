@@ -49,12 +49,12 @@ export const LandingNavbar: React.FC = () => {
           className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg"
         >
           <Image
-            src="/varytrail-logo.jpg"
+            src="/varytrail-logo.png"
             alt="VaryTrail logo"
-            width={132}
-            height={40}
+            width={150}
+            height={44}
             priority
-            className="h-9 w-auto rounded-lg object-contain bg-black px-1.5 py-0.5 border border-white/10"
+            className="h-10 w-auto object-contain"
           />
           <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-brand-300 border border-brand-500/30">
             Prototype
