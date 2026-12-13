@@ -7,10 +7,11 @@ import { HardHat, ArrowRight, Building, Phone, Mail, Lock, User, AlertCircle } f
 import { signupAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
 import { isSupabaseEnvMissing } from '@/lib/supabase/client';
+import { dataStore } from '@/lib/data-store';
 
 export default function SignupPage() {
   const router = useRouter();
-  const { isLiveSupabase } = useAuth();
+  const { isLiveSupabase, setSessionUser } = useAuth();
   const missingEnv = isSupabaseEnvMissing();
 
   const [fullName, setFullName] = useState('');
@@ -43,6 +44,10 @@ export default function SignupPage() {
           setFieldErrors(res.fieldErrors);
         }
       } else {
+        if (res.profile) {
+          setSessionUser(res.profile);
+          await dataStore.updateProfile(res.profile);
+        }
         router.push('/dashboard');
         router.refresh();
       }

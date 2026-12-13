@@ -6,11 +6,22 @@ import { signupSchema, loginSchema } from '@/lib/validations';
 import { dataStore } from '@/lib/data-store';
 import { cookies } from 'next/headers';
 import { signSessionCookie } from '@/lib/session-cookie';
+import { getCurrentUserProfile } from '@/lib/server-helpers';
+
+export interface SessionProfilePayload {
+  id: string;
+  email: string;
+  full_name: string;
+  business_name: string;
+  phone: string;
+  created_at?: string;
+}
 
 export interface AuthActionResult {
   success: boolean;
   error?: string;
   fieldErrors?: Record<string, string[] | undefined>;
+  profile?: SessionProfilePayload;
 }
 
 export async function signupAction(formData: unknown): Promise<AuthActionResult> {
@@ -100,7 +111,7 @@ export async function signupAction(formData: unknown): Promise<AuthActionResult>
     maxAge: 60 * 60 * 24 * 7,
   });
 
-  return { success: true };
+  return { success: true, profile };
 }
 
 export async function loginAction(formData: unknown): Promise<AuthActionResult> {
@@ -163,7 +174,7 @@ export async function loginAction(formData: unknown): Promise<AuthActionResult> 
     maxAge: 60 * 60 * 24 * 7,
   });
 
-  return { success: true };
+  return { success: true, profile };
 }
 
 export async function logoutAction(): Promise<AuthActionResult> {
@@ -218,5 +229,19 @@ export async function demoLoginAction(): Promise<AuthActionResult> {
     maxAge: 60 * 60 * 24 * 7,
   });
 
-  return { success: true };
+  return { success: true, profile };
+}
+
+export async function getSessionProfileAction(): Promise<SessionProfilePayload | null> {
+  const prof = await getCurrentUserProfile();
+  if (!prof) return null;
+  const p = prof as unknown as Partial<SessionProfilePayload>;
+  return {
+    id: prof.id,
+    email: p.email || '',
+    full_name: prof.full_name,
+    business_name: prof.business_name || '',
+    phone: prof.phone || '',
+    created_at: prof.created_at,
+  };
 }

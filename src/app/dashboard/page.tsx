@@ -29,12 +29,12 @@ import { Project, Variation, Profile } from '@/types/database';
 import { formatINR, formatIndianDateTime } from '@/lib/formatters';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ReadinessBar } from '@/components/ReadinessBar';
-import { logoutAction } from '@/app/actions/auth-actions';
+import { logoutAction, getSessionProfileAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { signOut, quickDemoLogin } = useAuth();
+  const { user, signOut, quickDemoLogin, setSessionUser } = useAuth();
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -46,13 +46,30 @@ export default function DashboardPage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [prof, projList, varList] = await Promise.all([
-        dataStore.getCurrentProfile(),
+      const [sessionProf, projList, varList] = await Promise.all([
+        getSessionProfileAction(),
         dataStore.getProjects(),
         dataStore.getVariations(),
       ]);
 
-      setProfile(prof as Profile);
+      if (sessionProf) {
+        setProfile({
+          id: sessionProf.id,
+          full_name: sessionProf.full_name,
+          business_name: sessionProf.business_name,
+          phone: sessionProf.phone,
+          created_at: sessionProf.created_at || new Date().toISOString(),
+        });
+        setSessionUser(sessionProf);
+      } else if (user) {
+        setProfile({
+          id: user.id,
+          full_name: user.full_name,
+          business_name: user.business_name,
+          phone: user.phone,
+          created_at: new Date().toISOString(),
+        });
+      }
       setProjects(projList);
       setVariations(varList);
     } catch (e) {
@@ -153,21 +170,25 @@ export default function DashboardPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                  {profile?.full_name || 'Rajesh Kumar'}
+                  {profile?.full_name || user?.full_name || 'Contractor'}
                 </h1>
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
                   Contractor Portal
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-slate-500 mt-1">
-                <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                  <Building className="w-3.5 h-3.5 text-slate-400" />
-                  {profile?.business_name || 'Apex Renovation & Civil Works'}
-                </span>
-                <span className="flex items-center gap-1.5 font-medium text-slate-600">
-                  <Phone className="w-3.5 h-3.5 text-slate-400" />
-                  {profile?.phone || '+91 98101 23456'}
-                </span>
+                {(profile?.business_name || user?.business_name) && (
+                  <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                    <Building className="w-3.5 h-3.5 text-slate-400" />
+                    {profile?.business_name || user?.business_name}
+                  </span>
+                )}
+                {(profile?.phone || user?.phone) && (
+                  <span className="flex items-center gap-1.5 font-medium text-slate-600">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" />
+                    {profile?.phone || user?.phone}
+                  </span>
+                )}
               </div>
             </div>
           </div>

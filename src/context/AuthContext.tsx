@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase, isLiveSupabaseConfigured } from '@/lib/supabase/client';
 import { DEMO_CONTRACTOR } from '@/lib/demo-data';
 import { dataStore } from '@/lib/data-store';
+import { getSessionProfileAction } from '@/app/actions/auth-actions';
 
 interface UserProfile {
   id: string;
@@ -19,6 +20,7 @@ interface AuthContextType {
   signIn: (email: string, pass: string) => Promise<{ error?: string }>;
   signUp: (email: string, pass: string, meta: { full_name: string; business_name: string; phone: string }) => Promise<{ error?: string }>;
   quickDemoLogin: () => void;
+  setSessionUser: (profile: UserProfile) => void;
   signOut: () => Promise<void>;
   isLiveSupabase: boolean;
 }
@@ -29,6 +31,7 @@ const AuthContext = createContext<AuthContextType>({
   signIn: async () => ({}),
   signUp: async () => ({}),
   quickDemoLogin: () => {},
+  setSessionUser: () => {},
   signOut: async () => {},
   isLiveSupabase: false,
 });
@@ -53,16 +56,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         }
       } else {
-        // Local mode: only restore user if explicitly signed in or demo-logged-in
-        const stored = typeof window !== 'undefined' ? localStorage.getItem('claimguard_auth_user') : null;
-        if (stored) {
-          try {
-            setUser(JSON.parse(stored));
-          } catch {
-            setUser(null);
+        // Local mode: sync from server signed cookie if present, else localStorage
+        const serverProfile = await getSessionProfileAction().catch(() => null);
+        if (serverProfile) {
+          const syncedUser: UserProfile = {
+            id: serverProfile.id,
+            email: serverProfile.email || '',
+            full_name: serverProfile.full_name,
+            business_name: serverProfile.business_name || '',
+            phone: serverProfile.phone || '',
+          };
+          setUser(syncedUser);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('claimguard_auth_user', JSON.stringify(syncedUser));
           }
         } else {
-          setUser(null);
+          const stored = typeof window !== 'undefined' ? localStorage.getItem('claimguard_auth_user') : null;
+          if (stored) {
+            try {
+              setUser(JSON.parse(stored));
+            } catch {
+              setUser(null);
+            }
+          } else {
+            setUser(null);
+          }
         }
       }
       setLoading(false);
@@ -143,6 +161,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return {};
   };
 
+  const setSessionUser = (profile: UserProfile) => {
+    setUser(profile);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('claimguard_auth_user', JSON.stringify(profile));
+    }
+  };
+
   const quickDemoLogin = () => {
     const demoUser: UserProfile = {
       id: DEMO_CONTRACTOR.id,
@@ -175,6 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signIn,
         signUp,
         quickDemoLogin,
+        setSessionUser,
         signOut,
         isLiveSupabase: isLive,
       }}

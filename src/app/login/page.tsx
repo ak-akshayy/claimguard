@@ -7,10 +7,11 @@ import { HardHat, Sparkles, ArrowRight, Lock, Mail, AlertCircle } from 'lucide-r
 import { loginAction, demoLoginAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
 import { isSupabaseEnvMissing } from '@/lib/supabase/client';
+import { dataStore } from '@/lib/data-store';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { quickDemoLogin, isLiveSupabase } = useAuth();
+  const { quickDemoLogin, setSessionUser, isLiveSupabase } = useAuth();
   const missingEnv = isSupabaseEnvMissing();
 
   const [email, setEmail] = useState('');
@@ -29,6 +30,10 @@ export default function LoginPage() {
       if (!res.success) {
         setError(res.error || 'Failed to sign in.');
       } else {
+        if (res.profile) {
+          setSessionUser(res.profile);
+          await dataStore.updateProfile(res.profile);
+        }
         router.push('/dashboard');
         router.refresh();
       }
