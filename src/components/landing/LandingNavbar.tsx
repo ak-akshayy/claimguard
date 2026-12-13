@@ -49,21 +49,16 @@ export const LandingNavbar: React.FC = () => {
           className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg"
         >
           <Image
-            src="/claimguard-mark.svg"
-            alt="ClaimGuard logo"
-            width={34}
-            height={34}
+            src="/varytrail-logo.jpg"
+            alt="VaryTrail logo"
+            width={132}
+            height={40}
             priority
-            className="rounded-lg shadow-sm"
+            className="h-9 w-auto rounded-lg object-contain bg-black px-1.5 py-0.5 border border-white/10"
           />
-          <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-lg text-white tracking-tight">
-              ClaimGuard
-            </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-brand-300 border border-brand-500/30">
-              Prototype
-            </span>
-          </div>
+          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-brand-300 border border-brand-500/30">
+            Prototype
+          </span>
         </Link>
 
         {/* Desktop Nav */}

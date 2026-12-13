@@ -17,7 +17,7 @@ export const PrototypeBanner: React.FC = () => {
         <p className="flex items-center gap-2 leading-snug">
           <AlertTriangle className="w-3.5 h-3.5 text-brand-400 shrink-0" aria-hidden="true" />
           <span>
-            <strong className="text-white font-semibold">Prototype v0.1:</strong> ClaimGuard is a working prototype, not a final product. All projects and amounts shown are demo data.
+            <strong className="text-white font-semibold">Prototype v0.1:</strong> VaryTrail is a working prototype, not a final product. All projects and amounts shown are demo data.
           </span>
         </p>
         <button

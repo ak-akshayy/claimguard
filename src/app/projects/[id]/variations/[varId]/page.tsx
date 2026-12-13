@@ -382,7 +382,7 @@ export default function VariationDetailsPage() {
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-brand-600" />
-              ClaimGuard Readiness Scores
+              VaryTrail Readiness Scores
             </span>
             <span className="text-[11px] text-slate-500">
               Contractual & Evidence Audit Assessment

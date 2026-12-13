@@ -41,7 +41,7 @@ export function generateEvidenceClaimPDF({
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text('CLAIMGUARD VARIATION CLAIM DOSSIER', 14, 12);
+  doc.text('VARYTRAIL VARIATION CLAIM DOSSIER', 14, 12);
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');

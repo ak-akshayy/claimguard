@@ -18,7 +18,7 @@ export const PrototypeNotice: React.FC = () => {
             </div>
 
             <p className="text-sm sm:text-base text-amber-900 leading-relaxed">
-              ClaimGuard is an early working prototype built to test the idea with real contractors. It is not a final product. Demo projects and amounts are sample data. Readiness scores measure documentation completeness only; they do not guarantee payment or legal enforceability. AI suggestions must always be reviewed and confirmed by the contractor.
+              VaryTrail is an early working prototype built to test the idea with real contractors. It is not a final product. Demo projects and amounts are sample data. Readiness scores measure documentation completeness only; they do not guarantee payment or legal enforceability. AI suggestions must always be reviewed and confirmed by the contractor.
             </p>
           </div>
         </Reveal>

@@ -23,16 +23,16 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'ClaimGuard - Turn every change into approved income',
+  title: 'VaryTrail - Turn every change into approved income',
   description:
     'AI-powered scope-change and revenue-protection platform for small Indian construction and renovation contractors. Turn verbal or WhatsApp extra work into priced, client-approved, evidence-backed claims.',
   openGraph: {
-    title: 'ClaimGuard - Turn every change into approved income',
+    title: 'VaryTrail - Turn every change into approved income',
     description:
       'Verbal ya WhatsApp pe aaye extra kaam ko priced, client-approved aur evidence-backed claim banao.',
     type: 'website',
     locale: 'en_IN',
-    siteName: 'ClaimGuard',
+    siteName: 'VaryTrail',
   },
 };
 

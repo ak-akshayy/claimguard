@@ -603,7 +603,7 @@ export default function DashboardPage() {
           <div>
             <h4 className="text-sm font-bold tracking-tight">Contractor Commercial Claim Shield</h4>
             <p className="text-xs text-slate-300 mt-0.5">
-              ClaimGuard turns informal on-site verbal orders into legally structured, client-signed, audit-ready claims.
+              VaryTrail turns informal on-site verbal orders into legally structured, client-signed, audit-ready claims.
             </p>
           </div>
         </div>

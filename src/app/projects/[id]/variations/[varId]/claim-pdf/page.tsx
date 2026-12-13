@@ -98,7 +98,7 @@ export default function ClaimPDFPreviewPage() {
       clientRequest,
       files,
     });
-    doc.save(`ClaimGuard_Variation_Claim_${variation.id.slice(-6).toUpperCase()}.pdf`);
+    doc.save(`VaryTrail_Variation_Claim_${variation.id.slice(-6).toUpperCase()}.pdf`);
   };
 
   const handlePrint = () => {
@@ -159,7 +159,7 @@ export default function ClaimPDFPreviewPage() {
         <div className="border-b-2 border-slate-900 pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
             <span className="text-[10px] font-bold tracking-widest text-brand-600 uppercase">
-              ClaimGuard Variation Claim & Evidence Dossier
+              VaryTrail Variation Claim & Evidence Dossier
             </span>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-0.5">
               VARIATION CLAIM ORDER

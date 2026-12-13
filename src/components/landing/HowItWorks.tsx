@@ -6,7 +6,7 @@ const STEPS = [
     number: '01',
     title: 'Upload the BOQ',
     description:
-      'Upload your original quotation or BOQ PDF so ClaimGuard knows what is already covered in the base contract.',
+      'Upload your original quotation or BOQ PDF so VaryTrail knows what is already covered in the base contract.',
   },
   {
     number: '02',

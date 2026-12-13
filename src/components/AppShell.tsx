@@ -21,7 +21,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <footer className="border-t border-slate-200/80 bg-white py-6 text-center text-xs text-slate-500">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p className="font-medium">
-            ClaimGuard India © {new Date().getFullYear()} • Construction Variation Protection
+            VaryTrail India © {new Date().getFullYear()} • Construction Variation Protection
           </p>
           <p className="text-[11px] text-slate-400">
             Powered by Next.js, Supabase RLS &amp; Gemini

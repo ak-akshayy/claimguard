@@ -155,7 +155,7 @@ export default function NewClientRequestPage() {
           </div>
 
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
-            <span className="font-bold text-slate-800 block">How ClaimGuard AI protects you:</span>
+            <span className="font-bold text-slate-800 block">How VaryTrail AI protects you:</span>
             <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-500">
               <li>Identifies if the request is <strong>Already Included</strong> in original contract.</li>
               <li>Flags <strong>Potential Additional Work</strong> (extra points, new materials).</li>

@@ -63,7 +63,7 @@ export async function extractBOQFromDocument(
   const ai = new GoogleGenAI({ apiKey });
 
   const prompt = `
-You are an expert Indian construction Quantity Surveyor and BOQ analyzer for ClaimGuard.
+You are an expert Indian construction Quantity Surveyor and BOQ analyzer for VaryTrail.
 Carefully parse this Quotation / Bill of Quantities (BOQ) document.
 
 Extract every distinct work item with:
@@ -168,7 +168,7 @@ export async function compareScopeWithBOQ(
   const ai = new GoogleGenAI({ apiKey });
 
   const prompt = `
-You are the ClaimGuard AI Scope Comparison Engine for Indian residential and commercial contractors.
+You are the VaryTrail AI Scope Comparison Engine for Indian residential and commercial contractors.
 Your job is to objectively compare verbal/text client requests against the contractor's agreed original BOQ (Bill of Quantities) items.
 
 Contractor's Original Agreed BOQ Items:

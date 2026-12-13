@@ -2,9 +2,9 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  ShieldAlert,
   FolderKanban,
   FileText,
   PlusCircle,
@@ -66,18 +66,23 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center justify-between h-16">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
-              <ShieldAlert className="w-5 h-5 stroke-[2.2]" />
-            </div>
-            <div>
+            <Image
+              src="/varytrail-logo.jpg"
+              alt="VaryTrail logo"
+              width={136}
+              height={40}
+              priority
+              className="h-9 w-auto rounded-lg object-contain bg-black px-1.5 py-0.5 shadow-sm group-hover:opacity-95 transition-opacity"
+            />
+            <div className="hidden sm:block">
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-lg text-slate-900 tracking-tight">ClaimGuard</span>
+                <span className="font-extrabold text-sm text-slate-900 tracking-tight">VaryTrail</span>
                 <span className="text-[10px] font-bold uppercase bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded tracking-wider">
                   India
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium -mt-1 hidden sm:block">
-                Variation Protection for Contractors
+              <p className="text-[11px] text-slate-500 font-medium -mt-0.5">
+                Every Change. Clearly Tracked.
               </p>
             </div>
           </Link>

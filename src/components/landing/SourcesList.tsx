@@ -19,7 +19,7 @@ export const SourcesList: React.FC = () => {
               Published studies and industry surveys
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Figures are from published studies and surveys. Some are global or MSME-wide and are labelled as such. ClaimGuard has not yet validated its own impact; pilot results are pending.
+              Figures are from published studies and surveys. Some are global or MSME-wide and are labelled as such. VaryTrail has not yet validated its own impact; pilot results are pending.
             </p>
           </div>
         </Reveal>

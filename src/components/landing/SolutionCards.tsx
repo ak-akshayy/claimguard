@@ -91,7 +91,7 @@ export const SolutionCards: React.FC = () => {
 
                       <div className="rounded-xl bg-brand-50/50 border border-brand-100 p-3">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-700 block mb-0.5">
-                          ClaimGuard
+                          VaryTrail
                         </span>
                         <p className="text-slate-800 leading-relaxed">{item.claimGuard}</p>
                       </div>

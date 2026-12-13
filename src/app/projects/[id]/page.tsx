@@ -371,7 +371,7 @@ export default function ProjectDetailsPage() {
               <FileSpreadsheet className="w-10 h-10 text-slate-400 mx-auto mb-2" />
               <h3 className="font-bold text-slate-800 text-sm">No BOQ items uploaded</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                Upload your quotation PDF. ClaimGuard uses Gemini to extract work items, units and rates.
+                Upload your quotation PDF. VaryTrail uses Gemini to extract work items, units and rates.
               </p>
               <Link
                 href={`/projects/${project.id}/boq`}
