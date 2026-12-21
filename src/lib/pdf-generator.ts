@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Variation, Project, ScopeItem, VariationFile, ClientRequest } from '@/types/database';
 import { formatINR, formatIndianDateTime } from './formatters';
+import { getApprovalChain } from './notice-utils';
 
 interface GeneratePDFParams {
   variation: Variation;
@@ -91,75 +92,108 @@ export function generateEvidenceClaimPDF({
   doc.line(14, currentY, pageWidth - 14, currentY);
   currentY += 5;
 
-  // Original BOQ Reference Box
+  // 1. WRITTEN INSTRUCTION
+  doc.setFillColor(255, 251, 235);
+  doc.setDrawColor(254, 215, 170);
+  doc.roundedRect(14, currentY, pageWidth - 28, 16, 1.5, 1.5, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(146, 64, 14);
+  doc.text('1. WRITTEN INSTRUCTION RECORD', 18, currentY + 4.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(120, 53, 15);
+  const instLine = variation.instruction?.text
+    ? `${variation.instruction.channel.toUpperCase()} from ${variation.instruction.instructed_by} (${formatIndianDateTime(variation.instruction.instructed_at)}): "${variation.instruction.text}"`
+    : clientRequest
+      ? `Request: "${clientRequest.request_text}"`
+      : 'No written instruction recorded.';
+  const splitInst = doc.splitTextToSize(instLine, pageWidth - 36);
+  doc.text(splitInst, 18, currentY + 9.5);
+  currentY += 20;
+
+  // 2. BOQ / DRAWING / SPEC REFERENCE
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(14, currentY, pageWidth - 28, 14, 1.5, 1.5, 'FD');
+  doc.roundedRect(14, currentY, pageWidth - 28, 16, 1.5, 1.5, 'FD');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(15, 23, 42);
-  doc.text('CONTRACT BASELINE & ORIGINAL BOQ REFERENCE', 18, currentY + 4.5);
+  doc.text('2. BOQ / DRAWING / SPECIFICATION REFERENCE', 18, currentY + 4.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(71, 85, 105);
-  if (scopeItem) {
-    doc.text(
-      `Linked BOQ Item: "${scopeItem.item_name}" | Contract Baseline: ${scopeItem.quantity} ${scopeItem.unit} @ ${formatINR(scopeItem.unit_rate)} (Base Value: ${formatINR(scopeItem.total_amount)})`,
-      18,
-      currentY + 9.5
-    );
-  } else {
-    doc.text(
-      'Baseline Contract Reference: Non-BOQ Work Item / 100% Additional Scope to Contract',
-      18,
-      currentY + 9.5
-    );
-  }
+  const refLine = scopeItem
+    ? `BOQ: "${scopeItem.item_name}" (${scopeItem.quantity} ${scopeItem.unit} @ ${formatINR(scopeItem.unit_rate)}) | ${project.drawings_reference || 'DWG ref N/A'}`
+    : variation.matched_reference || `${project.drawings_reference || 'No BOQ match'} | ${project.specs_reference || ''}`;
+  doc.text(doc.splitTextToSize(refLine, pageWidth - 36), 18, currentY + 9.5);
+  currentY += 20;
 
-  currentY += 18;
-
-  // Client Request Context
-  if (clientRequest) {
-    doc.setFillColor(255, 251, 235); // Light amber
-    doc.setDrawColor(254, 215, 170);
-    doc.roundedRect(14, currentY, pageWidth - 28, 14, 1.5, 1.5, 'FD');
-
+  // 3. DATED BEFORE & AFTER PHOTOS
+  if (files.length > 0) {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(146, 64, 14);
-    doc.text('ORIGINAL CLIENT REQUEST INSTRUCTION', 18, currentY + 4.5);
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`3. DATED BEFORE & AFTER PHOTOGRAPHIC EVIDENCE (${files.length} Assets)`, 14, currentY);
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(120, 53, 15);
-    const splitReq = doc.splitTextToSize(`"${clientRequest.request_text}"`, pageWidth - 36);
-    doc.text(splitReq, 18, currentY + 9.5);
+    const fileRows = files.map((f, i) => [
+      `#${i + 1}`,
+      f.evidence_stage === 'before' ? 'BEFORE WORK' : 'AFTER / COMPLETION',
+      f.file_name || 'Site Condition Photo',
+      formatIndianDateTime(f.uploaded_at),
+      'VERIFIED EVIDENCE',
+    ]);
 
-    currentY += 18;
+    autoTable(doc, {
+      startY: currentY + 3,
+      head: [['Ref', 'Stage', 'Photograph / Evidence Asset', 'Date Captured', 'Audit State']],
+      body: fileRows,
+      theme: 'plain',
+      styles: { fontSize: 7 },
+      headStyles: { fontStyle: 'bold', textColor: [71, 85, 105] },
+    });
+
+    // @ts-expect-error autoTable adds lastAutoTable to doc
+    currentY = doc.lastAutoTable.finalY + 6;
   }
 
-  // Variation Title & Scope
+  // 4. APPROVAL HISTORY (Consultant -> Project Manager -> Client)
+  const chain = getApprovalChain(variation);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`Variation Scope: ${variation.title}`, 14, currentY);
+  doc.text('4. MULTI-STEP APPROVAL HISTORY (CONSULTANT -> PM -> CLIENT)', 14, currentY);
 
-  currentY += 4.5;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(51, 65, 85);
-  const splitDesc = doc.splitTextToSize(
-    `Specification: ${variation.description || 'Additional construction & renovation work execution.'}`,
-    pageWidth - 28
-  );
-  doc.text(splitDesc, 14, currentY);
-  currentY += splitDesc.length * 3.8 + 4;
+  autoTable(doc, {
+    startY: currentY + 3,
+    head: [['Step', 'Decision', 'Timestamp', 'Version', 'Comment']],
+    body: chain.map((s) => [
+      s.label,
+      s.decision.toUpperCase(),
+      s.timestamp ? formatIndianDateTime(s.timestamp) : 'Pending',
+      `v${s.version}`,
+      s.comment || '—',
+    ]),
+    theme: 'grid',
+    styles: { fontSize: 7 },
+    headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontSize: 7.5 },
+  });
 
-  // Commercial Breakdown Table
+  // @ts-expect-error autoTable adds lastAutoTable to doc
+  currentY = doc.lastAutoTable.finalY + 6;
+
+  // 5. FINAL AMOUNT & COMMERCIAL BREAKDOWN
   const finalQuantity = variation.final_quantity ?? variation.additional_quantity ?? 0;
   const finalAmount = variation.final_amount ?? variation.total_amount ?? 0;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`5. FINAL AMOUNT & VALUATION (${variation.title})`, 14, currentY);
 
   const tableData = [
     [
@@ -173,7 +207,7 @@ export function generateEvidenceClaimPDF({
   ];
 
   autoTable(doc, {
-    startY: currentY,
+    startY: currentY + 3,
     head: [['Item / Scope', 'Classification', 'Approved Qty', 'Final Qty', 'Unit Rate', 'Final Amount']],
     body: tableData,
     theme: 'grid',
@@ -263,45 +297,6 @@ export function generateEvidenceClaimPDF({
   );
 
   currentY += 21;
-
-  // Before & After Photos Register
-  const beforePhotos = files.filter(
-    (f) => f.evidence_stage === 'before' || f.evidence_stage === 'quotation' || f.evidence_stage === 'boq'
-  );
-  const afterPhotos = files.filter(
-    (f) => f.evidence_stage === 'after' || f.evidence_stage === 'during' || f.evidence_stage === 'completion'
-  );
-
-  if (files.length > 0) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(
-      `BEFORE & AFTER PHOTOGRAPHIC EVIDENCE REGISTER (${beforePhotos.length} Before / ${afterPhotos.length} After)`,
-      14,
-      currentY
-    );
-
-    const fileRows = files.map((f, i) => [
-      `#${i + 1}`,
-      f.evidence_stage === 'before' ? 'BEFORE WORK' : 'AFTER / COMPLETION',
-      f.file_name || 'Site Condition Photo',
-      formatIndianDateTime(f.uploaded_at),
-      'VERIFIED EVIDENCE',
-    ]);
-
-    autoTable(doc, {
-      startY: currentY + 3,
-      head: [['Ref', 'Stage', 'Photograph / Evidence Asset', 'Date Captured', 'Audit State']],
-      body: fileRows,
-      theme: 'plain',
-      styles: { fontSize: 7 },
-      headStyles: { fontStyle: 'bold', textColor: [71, 85, 105] },
-    });
-
-    // @ts-expect-error autoTable adds lastAutoTable to doc
-    currentY = doc.lastAutoTable.finalY + 8;
-  }
 
   // Signatures
   if (currentY > 245) {

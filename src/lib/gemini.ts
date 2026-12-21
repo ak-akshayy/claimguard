@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { ExtractedBOQItem, ScopeComparisonResult, ScopeItem } from '@/types/database';
+import { ContractType, ExtractedBOQItem, ScopeComparisonResult, ScopeItem } from '@/types/database';
 
 const apiKey = process.env.GEMINI_API_KEY || '';
 
@@ -113,63 +113,140 @@ Return a strictly valid JSON array of objects. Do not invent items. Mark any unc
 }
 
 /**
- * Server-side AI Scope Comparison between verbal Client Request and Original BOQ items
+ * Server-side AI Scope Comparison between verbal Client Request and Original BOQ, Drawings & Specs
  */
 export async function compareScopeWithBOQ(
   clientRequest: string,
-  boqItems: ScopeItem[]
+  boqItems: ScopeItem[],
+  options?: {
+    contractType?: ContractType;
+    drawingsReference?: string | null;
+    specsReference?: string | null;
+  }
 ): Promise<ScopeComparisonResult> {
+  const contractType: ContractType = options?.contractType || 'remeasurable';
+  const drawingsRef = (options?.drawingsReference || '').trim();
+  const specsRef = (options?.specsReference || '').trim();
+
+  const enforceLumpSumRule = (result: ScopeComparisonResult): ScopeComparisonResult => {
+    const updatedItems = result.classified_items.map((item) => {
+      const hasBoqMatch = Boolean(item.boq_item_id && boqItems.some((b) => b.id === item.boq_item_id));
+      const isPotentialExtra =
+        item.classification === 'Potential Additional Work' ||
+        item.classification === 'potential_additional_work';
+      if (contractType === 'lump_sum' && !hasBoqMatch && isPotentialExtra) {
+        return {
+          ...item,
+          classification: 'Needs Clarification' as const,
+          reasoning:
+            'Lump-sum contract: item is missing from the BOQ, so it must be clarified against drawings and specs before treating as extra.',
+          needs_clarification_questions:
+            item.needs_clarification_questions && item.needs_clarification_questions.length > 0
+              ? item.needs_clarification_questions
+              : ['Confirm whether this item is shown on contract drawings or included in lump-sum specifications.'],
+        };
+      }
+      return item;
+    });
+    return {
+      ...result,
+      classified_items: updatedItems,
+      contract_type_applied: contractType,
+    };
+  };
+
   if (!apiKey) {
     console.warn('GEMINI_API_KEY not configured. Running rule-based comparison for demo.');
     const reqLower = clientRequest.toLowerCase();
     const classified: ScopeComparisonResult['classified_items'] = [];
 
-    let hasSpotlight = reqLower.includes('spotlight') || reqLower.includes('light') || reqLower.includes('point');
-    let hasCeiling = reqLower.includes('ceiling') || reqLower.includes('false ceiling');
+    const hasSpotlight = reqLower.includes('spotlight') || reqLower.includes('light') || reqLower.includes('point');
+    const hasCeiling = reqLower.includes('ceiling') || reqLower.includes('false ceiling') || reqLower.includes('bulkhead');
+    const hasMarble = reqLower.includes('marble') || reqLower.includes('tile') || reqLower.includes('floor');
 
     for (const item of boqItems) {
       const nameLower = item.item_name.toLowerCase();
-      if (nameLower.includes('electrical') && hasSpotlight) {
+      if ((nameLower.includes('electrical') || nameLower.includes('spotlight')) && hasSpotlight) {
         classified.push({
           boq_item_id: item.id,
           boq_item_name: item.item_name,
           classification: 'Potential Additional Work',
-          reasoning: 'The client requested 6 extra spotlights which exceed the original contract scope of 12 electrical points. This represents newly requested electrical scope requiring additional conduit wiring and point fabrication.',
-          suggested_additional_quantity: 6,
-          suggested_unit: 'points',
+          reasoning: `Request adds extra lighting points beyond the ${item.quantity} ${item.unit} in BOQ.`,
+          reference_source: 'BOQ',
+          reference_detail: `BOQ: ${item.item_name} (${item.quantity} ${item.unit} @ ${item.unit_rate})`,
+          suggested_additional_quantity: reqLower.includes('12') ? 12 : reqLower.includes('6') ? 6 : null,
+          suggested_unit: item.unit,
+          needs_clarification_questions: reqLower.match(/\d+/) ? [] : ['How many extra points are required?'],
         });
       } else if (nameLower.includes('ceiling') && hasCeiling) {
         classified.push({
           boq_item_id: item.id,
           boq_item_name: item.item_name,
           classification: 'Quantity or Specification Change',
-          reasoning: 'The client asked to extend the false ceiling in the drawing room beyond the initial 400 sq ft perimeter. This modifies the agreed quantity and layout specifications of the existing False Ceiling line item.',
-          suggested_additional_quantity: 35,
-          suggested_unit: 'sq ft',
+          reasoning: `Request extends ceiling area beyond the ${item.quantity} ${item.unit} baseline.`,
+          reference_source: drawingsRef ? 'Drawings' : 'BOQ',
+          reference_detail: drawingsRef
+            ? `Drawings: ${drawingsRef}`
+            : `BOQ: ${item.item_name} (${item.quantity} ${item.unit})`,
+          suggested_additional_quantity: reqLower.includes('40') ? 40 : reqLower.includes('35') ? 35 : null,
+          suggested_unit: item.unit,
+          needs_clarification_questions: [],
         });
-      } else {
+      } else if (nameLower.includes('marble') && hasMarble) {
         classified.push({
           boq_item_id: item.id,
           boq_item_name: item.item_name,
-          classification: 'Already Included',
-          reasoning: 'No alteration, addition or deletion was requested for this scope item in the client request text.',
+          classification: 'Quantity or Specification Change',
+          reasoning: `Request modifies flooring finish/area against BOQ item "${item.item_name}".`,
+          reference_source: specsRef ? 'Specs' : 'BOQ',
+          reference_detail: specsRef ? `Specs: ${specsRef}` : `BOQ: ${item.item_name}`,
+          suggested_additional_quantity: null,
+          suggested_unit: item.unit,
+          needs_clarification_questions: ['Confirm exact measured area in sq ft before pricing.'],
         });
       }
     }
 
-    return {
+    if (classified.length === 0) {
+      classified.push({
+        boq_item_name: 'Unmatched Scope Request',
+        classification: contractType === 'lump_sum' ? 'Needs Clarification' : 'Needs Clarification',
+        reasoning:
+          contractType === 'lump_sum'
+            ? 'Item is not listed in BOQ; under a Lump Sum contract, verify drawings/specs before claiming extra.'
+            : 'No direct BOQ match found and quantity/specification details are missing.',
+        reference_source: drawingsRef ? 'Drawings' : specsRef ? 'Specs' : 'None',
+        reference_detail: drawingsRef || specsRef || 'No matching BOQ, drawing, or spec reference found.',
+        suggested_additional_quantity: null,
+        suggested_unit: null,
+        needs_clarification_questions: [
+          'Which drawing or specification section governs this work?',
+          'What is the exact measured quantity and unit?',
+        ],
+      });
+    }
+
+    return enforceLumpSumRule({
       classified_items: classified,
       overall_summary:
-        'Client verbal request contains 2 distinct changes: 6 additional electrical spotlight points (Potential Additional Work) and extended false ceiling area (Quantity/Specification Change). Wall painting and floor tiles remain unaffected.',
-      confidence: 'high',
-    };
+        contractType === 'lump_sum'
+          ? 'Lump-sum contract rules applied: missing BOQ items require drawing/spec clarification before claiming extra.'
+          : 'Remeasurable BOQ comparison complete. AI suggests classification; contractor must confirm quantities and rates.',
+      confidence: classified[0]?.needs_clarification_questions?.length ? 'medium' : 'high',
+      contract_type_applied: contractType,
+    });
   }
 
   const ai = new GoogleGenAI({ apiKey });
 
   const prompt = `
-You are the VaryTrail AI Scope Comparison Engine for Indian residential and commercial contractors.
-Your job is to objectively compare verbal/text client requests against the contractor's agreed original BOQ (Bill of Quantities) items.
+You are the VaryTrail AI Scope Comparison Engine for construction contractors.
+Compare the client request against the contractor's BOQ, Drawings, and Specifications.
+
+Contract Type: ${contractType === 'lump_sum' ? 'LUMP SUM (Missing BOQ item is NOT automatically extra — classify missing items as "Needs Clarification", NEVER "Potential Additional Work")' : 'REMEASURABLE (BOQ rates)'}
+
+Drawings Reference: ${drawingsRef || 'None provided'}
+Specifications Reference: ${specsRef || 'None provided'}
 
 Contractor's Original Agreed BOQ Items:
 ${JSON.stringify(
@@ -191,26 +268,27 @@ Client Request Text:
 "${clientRequest}"
 
 Rules for Classification:
-1. "Already Included": The requested work is already part of the agreed BOQ specification, quantity and scope without additional cost.
-2. "Potential Additional Work": The request introduces completely new items, extra points, new areas or fixtures not in the original contract.
-3. "Quantity or Specification Change": The request modifies existing line items (e.g. extending area, upgrading materials, changing brand or pattern).
-4. "Needs Clarification": The request is ambiguous, lacks essential dimensions/brand details, or cannot be determined.
+1. "Already Included": Already covered in BOQ, drawings, or specs without extra cost.
+2. "Potential Additional Work": Completely new extra work outside original scope (ONLY if contract is remeasurable or explicitly outside drawings/specs; in Lump Sum, missing BOQ item MUST be "Needs Clarification").
+3. "Quantity or Specification Change": Modifies existing BOQ/drawing/spec item quantity or material specification.
+4. "Needs Clarification": Ambiguous, missing info, or missing from BOQ under a Lump Sum contract.
 
 Strict Constraints:
-- Never invent missing quantity, rate or total amount.
-- If information is insufficient, classify as "Needs Clarification" and provide clarification questions.
-- The AI must NEVER automatically approve a variation or decide contractual liability.
-- Return valid JSON matching the schema below:
+- NEVER invent missing quantity, rate, or total amount. If missing, set null and ask in needs_clarification_questions.
+- Provide a short one-line reasoning and the matching reference_source ("BOQ" | "Drawings" | "Specs" | "None") and reference_detail for every result.
+- Return valid JSON matching:
 {
   "classified_items": [
     {
-      "boq_item_id": "string",
+      "boq_item_id": "string or null",
       "boq_item_name": "string",
       "classification": "Already Included | Potential Additional Work | Quantity or Specification Change | Needs Clarification",
-      "reasoning": "clear explanation in simple language why this classification applies",
+      "reasoning": "one-line reason",
+      "reference_source": "BOQ | Drawings | Specs | None",
+      "reference_detail": "exact BOQ item, drawing, or spec reference",
       "suggested_additional_quantity": number or null,
       "suggested_unit": "string or null",
-      "needs_clarification_questions": ["question 1"] or []
+      "needs_clarification_questions": ["question 1"]
     }
   ],
   "overall_summary": "Summary of contractor actions needed",
@@ -230,7 +308,7 @@ Strict Constraints:
   try {
     const cleaned = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
     const parsed: ScopeComparisonResult = JSON.parse(cleaned);
-    return parsed;
+    return enforceLumpSumRule(parsed);
   } catch (err) {
     console.error('Failed to parse Gemini Scope Comparison JSON:', err, responseText);
     throw new Error('AI was unable to compare scope items. Please retry.');

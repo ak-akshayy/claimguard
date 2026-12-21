@@ -17,8 +17,15 @@ import {
   X,
 } from 'lucide-react';
 import { dataStore } from '@/lib/data-store';
-import { Project, ScopeItem, ClientRequest, VariationClassification } from '@/types/database';
+import {
+  Project,
+  ScopeItem,
+  ClientRequest,
+  VariationClassification,
+  InstructionChannel,
+} from '@/types/database';
 import { formatINR } from '@/lib/formatters';
+import { createDefaultApprovalChain, getNoticeStatus } from '@/lib/notice-utils';
 import { createVariationAction } from '@/app/actions/contractor-actions';
 
 function VariationFromRequestForm() {
@@ -62,6 +69,27 @@ function VariationFromRequestForm() {
   const [beforePhoto, setBeforePhoto] = useState<string | null>(null);
   const [beforePhotoName, setBeforePhotoName] = useState<string | null>(null);
 
+  // Step 1: Written Instruction First
+  const [instructedBy, setInstructedBy] = useState('');
+  const [instructedAt, setInstructedAt] = useState(
+    new Date().toISOString().slice(0, 16)
+  );
+  const [instructionChannel, setInstructionChannel] =
+    useState<InstructionChannel>('whatsapp');
+  const [instructionText, setInstructionText] = useState('');
+  const [instructionPhoto, setInstructionPhoto] = useState<string | null>(null);
+  const [instructionPhotoName, setInstructionPhotoName] = useState<string | null>(null);
+
+  // Claim Notice Deadline
+  const [noticeDate, setNoticeDate] = useState(
+    new Date().toISOString().split('T')[0]
+  );
+  const [noticeDeadlineDays, setNoticeDeadlineDays] = useState<number>(28);
+
+  // Human Final Decision Confirmation
+  const [confirmedByName, setConfirmedByName] = useState('Rajesh Kumar');
+  const [humanConfirmed, setHumanConfirmed] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,6 +120,11 @@ function VariationFromRequestForm() {
 
         setRequest(foundReq);
         setProject(foundProj);
+        setInstructionText(foundReq.request_text || '');
+        setInstructedBy(foundProj.client_name || '');
+
+        const prof = await dataStore.getCurrentProfile();
+        if (prof?.full_name) setConfirmedByName(prof.full_name);
 
         const scopes = await dataStore.getScopeItems(foundProj.id);
         setScopeItems(scopes);
@@ -185,6 +218,24 @@ function VariationFromRequestForm() {
       return;
     }
 
+    if (!instructedBy.trim() || !instructionText.trim()) {
+      setError('Record Instruction first: who instructed and instruction text are required.');
+      return;
+    }
+
+    if (!humanConfirmed || !confirmedByName.trim()) {
+      setError('Human review required: please confirm "Reviewed and confirmed by [name]".');
+      return;
+    }
+
+    const matchedBoq = scopeItems.find((s) => s.id === scopeItemId);
+    const rateSource =
+      matchedBoq && Number(unitRate) === Number(matchedBoq.unit_rate)
+        ? 'contract_boq'
+        : searchParams.get('rate')
+          ? 'ai_suggestion'
+          : 'manual';
+
     setSubmitting(true);
     setError(null);
 
@@ -204,6 +255,24 @@ function VariationFromRequestForm() {
         status: 'draft',
         approval_status: 'pending',
         billing_status: 'not_billed',
+        instruction: {
+          instructed_by: instructedBy.trim(),
+          instructed_at: new Date(instructedAt).toISOString(),
+          channel: instructionChannel,
+          text: instructionText.trim(),
+          photo_url: instructionPhoto,
+          photo_name: instructionPhotoName,
+        },
+        notice_date: new Date(noticeDate).toISOString(),
+        notice_deadline_days: Number(noticeDeadlineDays) || 28,
+        approval_chain: createDefaultApprovalChain(1),
+        reviewed_confirmed_by: confirmedByName.trim(),
+        reviewed_confirmed_at: new Date().toISOString(),
+        rate_source: rateSource,
+        ai_suggested_rate: rateSource === 'ai_suggestion',
+        matched_reference:
+          searchParams.get('ref') ||
+          (matchedBoq ? `BOQ: ${matchedBoq.item_name} (${formatINR(matchedBoq.unit_rate)}/${matchedBoq.unit})` : null),
       });
 
       if (!result.success) {
@@ -295,11 +364,16 @@ function VariationFromRequestForm() {
       <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2.5">
         <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
         <div>
-          <strong className="block text-amber-900 font-bold mb-0.5">
-            AI suggestion — contractor review required
-          </strong>
+          <div className="flex flex-wrap items-center gap-2 mb-0.5">
+            <strong className="text-amber-900 font-bold">
+              AI suggestion, human decision
+            </strong>
+            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+              Contractor Review Required
+            </span>
+          </div>
           <span>
-            The scope description, item classification, and suggested quantities are AI estimates. You must review and confirm all commercial figures before generating an official client order.
+            AI only suggests scope classification and quantities. A human must record the written instruction and confirm all rates before anything is sent.
           </span>
         </div>
       </div>
@@ -327,7 +401,112 @@ function VariationFromRequestForm() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* STEP 1: RECORD WRITTEN INSTRUCTION FIRST */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                1. Record Instruction (Required before sending)
+              </span>
+              <span className="text-[10px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200">
+                Written Audit Trail
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Who Instructed *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={instructedBy}
+                  onChange={(e) => setInstructedBy(e.target.value)}
+                  placeholder="e.g. Eng. Khalid / Client"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Date &amp; Time *
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={instructedAt}
+                  onChange={(e) => setInstructedAt(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Channel *
+                </label>
+                <select
+                  value={instructionChannel}
+                  onChange={(e) => setInstructionChannel(e.target.value as InstructionChannel)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                >
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="email">Email</option>
+                  <option value="site">Site Instruction</option>
+                  <option value="verbal">Verbal (Logged)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Instruction Text *
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={instructionText}
+                onChange={(e) => setInstructionText(e.target.value)}
+                placeholder="Exact instruction received..."
+                className="w-full p-2.5 rounded-lg border border-slate-300 text-xs bg-white"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:border-brand-400 text-slate-700 text-[11px] font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+                <Upload className="w-3.5 h-3.5 text-brand-500" />
+                {instructionPhotoName ? `Attached: ${instructionPhotoName}` : 'Attach Screenshot / Photo (Optional)'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file || file.size > 5 * 1024 * 1024) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setInstructionPhoto(reader.result as string);
+                      setInstructionPhotoName(file.name);
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="hidden"
+                />
+              </label>
+              {instructionPhoto && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInstructionPhoto(null);
+                    setInstructionPhotoName(null);
+                  }}
+                  className="text-[11px] text-rose-600 font-semibold"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Variation Title *
@@ -456,13 +635,70 @@ function VariationFromRequestForm() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-200/80 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600">
-                Calculated Variation Total:
+            <div className="pt-3 border-t border-slate-200/80 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">
+                  Formula: <span className="font-mono text-slate-900">{additionalQuantity || 0} {unit} × {formatINR(unitRate || 0)}</span>
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                  {scopeItems.some((s) => s.id === scopeItemId && Number(s.unit_rate) === Number(unitRate))
+                    ? 'Contract BOQ Rate'
+                    : 'Suggestion — Confirm Rate'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">
+                  Calculated Variation Total:
+                </span>
+                <span className="text-lg font-black text-brand-700">
+                  {formatINR(totalAmount)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Claim Notice Deadline Tracker */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                Claim Notice Deadline
               </span>
-              <span className="text-lg font-black text-brand-700">
-                {formatINR(totalAmount)}
-              </span>
+              {(() => {
+                const notice = getNoticeStatus(noticeDate, noticeDeadlineDays);
+                return (
+                  <span title={notice.tooltip} className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${notice.badgeClass}`}>
+                    {notice.label}
+                  </span>
+                );
+              })()}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Notice Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={noticeDate}
+                  onChange={(e) => setNoticeDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Contractual Deadline (Days, default 28) *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  required
+                  value={noticeDeadlineDays}
+                  onChange={(e) => setNoticeDeadlineDays(Number(e.target.value) || 28)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white font-mono"
+                />
+              </div>
             </div>
           </div>
 
@@ -507,6 +743,31 @@ function VariationFromRequestForm() {
                 />
               </label>
             )}
+          </div>
+
+          {/* Human Final Decision Confirmation */}
+          <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-3">
+            <span className="text-xs font-bold text-emerald-950 block">
+              Human Final Decision (Required before sending)
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <input
+                type="text"
+                value={confirmedByName}
+                onChange={(e) => setConfirmedByName(e.target.value)}
+                placeholder="Reviewer Full Name"
+                className="px-3 py-2 rounded-lg border border-emerald-300 text-xs bg-white"
+              />
+              <label className="flex items-center gap-2 text-xs font-semibold text-emerald-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={humanConfirmed}
+                  onChange={(e) => setHumanConfirmed(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-600"
+                />
+                Reviewed and confirmed by {confirmedByName || '[name]'}
+              </label>
+            </div>
           </div>
 
           <div className="pt-2">

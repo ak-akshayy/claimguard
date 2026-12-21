@@ -29,8 +29,19 @@ import {
   FileBadge,
 } from 'lucide-react';
 import { dataStore } from '@/lib/data-store';
-import { Project, Variation, ScopeItem, VariationFile, VariationEvent, BillingStatus } from '@/types/database';
+import {
+  Project,
+  Variation,
+  ScopeItem,
+  VariationFile,
+  VariationEvent,
+  BillingStatus,
+  ApprovalStepRole,
+  ApprovalStepDecision,
+  InstructionChannel,
+} from '@/types/database';
 import { formatINR, formatIndianDateTime } from '@/lib/formatters';
+import { getNoticeStatus, getApprovalChain, getWaitingOnLabel } from '@/lib/notice-utils';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ReadinessBar } from '@/components/ReadinessBar';
 import {
@@ -69,6 +80,15 @@ export default function VariationDetailsPage() {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Governance & Multi-step Approval State
+  const [stepComment, setStepComment] = useState('');
+  const [reviewerName, setReviewerName] = useState('Rajesh Kumar');
+  const [editingNoticeDays, setEditingNoticeDays] = useState<number>(28);
+  const [editingNoticeDate, setEditingNoticeDate] = useState<string>('');
+  const [instBy, setInstBy] = useState('');
+  const [instChannel, setInstChannel] = useState<InstructionChannel>('whatsapp');
+  const [instText, setInstText] = useState('');
+
   const loadAll = async () => {
     try {
       setLoading(true);
@@ -103,6 +123,11 @@ export default function VariationDetailsPage() {
         Boolean(v.contractor_confirmed_completion) ||
         v.status?.toLowerCase() === 'completed'
       );
+      setEditingNoticeDays(v.notice_deadline_days ?? 28);
+      setEditingNoticeDate(
+        (v.notice_date || v.created_at || new Date().toISOString()).split('T')[0]
+      );
+      setReviewerName(v.reviewed_confirmed_by || 'Rajesh Kumar');
 
       if (v.scope_item_id && proj) {
         const scopes = await dataStore.getScopeItems(proj.id);
@@ -122,6 +147,14 @@ export default function VariationDetailsPage() {
   }, [variationId, projectId]);
 
   const handleGenerateApprovalLink = async () => {
+    if (!variation?.instruction?.text) {
+      setError('Written instruction is required before sending for approval. Record instruction below first.');
+      return;
+    }
+    if (!variation?.reviewed_confirmed_by) {
+      setError('Human confirmation required: confirm "Reviewed and confirmed by [name]" before sending.');
+      return;
+    }
     try {
       setGeneratingToken(true);
       setError(null);
@@ -269,6 +302,122 @@ export default function VariationDetailsPage() {
       }
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const handleSaveNoticeSettings = async () => {
+    if (!variation) return;
+    const updated = await dataStore.updateVariation(variation.id, {
+      notice_date: editingNoticeDate ? new Date(editingNoticeDate).toISOString() : variation.notice_date,
+      notice_deadline_days: Number(editingNoticeDays) || 28,
+    });
+    if (updated) {
+      setVariation(updated);
+      setSuccessMessage('Claim notice deadline updated.');
+    }
+  };
+
+  const handleRecordInstruction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!variation || !instBy.trim() || !instText.trim()) return;
+    const updated = await dataStore.updateVariation(variation.id, {
+      instruction: {
+        instructed_by: instBy.trim(),
+        instructed_at: new Date().toISOString(),
+        channel: instChannel,
+        text: instText.trim(),
+      },
+    });
+    if (updated) {
+      await dataStore.recordEvent(variation.id, 'instruction_recorded', {
+        by: instBy.trim(),
+        channel: instChannel,
+      });
+      setVariation(updated);
+      setSuccessMessage('Written instruction recorded. You can now send for approval.');
+      await loadAll();
+    }
+  };
+
+  const handleHumanConfirm = async () => {
+    if (!variation || !reviewerName.trim()) return;
+    const now = new Date().toISOString();
+    const updated = await dataStore.updateVariation(variation.id, {
+      reviewed_confirmed_by: reviewerName.trim(),
+      reviewed_confirmed_at: now,
+    });
+    if (updated) {
+      await dataStore.recordEvent(variation.id, 'human_confirmed', {
+        reviewed_by: reviewerName.trim(),
+      });
+      setVariation(updated);
+      setSuccessMessage(`Reviewed and confirmed by ${reviewerName.trim()}.`);
+      await loadAll();
+    }
+  };
+
+  const handleApprovalStepDecision = async (
+    role: ApprovalStepRole,
+    decision: Exclude<ApprovalStepDecision, 'pending'>
+  ) => {
+    if (!variation) return;
+    const now = new Date().toISOString();
+    const currentChain = getApprovalChain(variation);
+    const nextVersion =
+      decision === 'request_revision'
+        ? (variation.current_version || 1) + 1
+        : variation.current_version || 1;
+
+    const updatedChain = currentChain.map((step) =>
+      step.role === role
+        ? {
+            ...step,
+            decision,
+            decided_by: step.label,
+            timestamp: now,
+            comment: stepComment.trim() || null,
+            version: variation.current_version || 1,
+          }
+        : step
+    );
+
+    const allApproved = updatedChain.every((s) => s.decision === 'approve');
+    const anyRejected = updatedChain.some((s) => s.decision === 'reject');
+    const anyRevision = updatedChain.some((s) => s.decision === 'request_revision');
+
+    const updated = await dataStore.updateVariation(variation.id, {
+      approval_chain: updatedChain,
+      current_version: nextVersion,
+      approval_status: allApproved
+        ? 'Approved'
+        : anyRejected
+          ? 'Rejected'
+          : anyRevision
+            ? 'Revision Requested'
+            : 'Pending',
+      status: allApproved
+        ? 'Approved'
+        : anyRejected
+          ? 'Rejected'
+          : anyRevision
+            ? 'Revision Requested'
+            : 'Awaiting Approval',
+      approved_version: allApproved ? nextVersion : variation.approved_version,
+      client_decision: allApproved ? 'Approved' : anyRejected ? 'Rejected' : anyRevision ? 'Revision Requested' : variation.client_decision,
+      client_decision_at: allApproved || anyRejected || anyRevision ? now : variation.client_decision_at,
+    });
+
+    if (updated) {
+      await dataStore.recordEvent(variation.id, `${role}_${decision}`, {
+        role,
+        decision,
+        comment: stepComment.trim(),
+        version: variation.current_version || 1,
+      });
+      setStepComment('');
+      setVariation(updated);
+      setSuccessMessage(`${role.replace('_', ' ')} decision (${decision.replace('_', ' ')}) recorded.`);
+      await loadAll();
     }
   };
 
@@ -526,8 +675,21 @@ export default function VariationDetailsPage() {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100">
                 <span className="text-slate-500">Agreed Unit Rate:</span>
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-slate-800 flex items-center gap-1.5">
                   {formatINR(variation.unit_rate)} / {variation.unit}
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                    {variation.rate_source === 'contract_boq'
+                      ? 'Contract BOQ Rate'
+                      : variation.ai_suggested_rate
+                        ? 'AI Suggestion'
+                        : 'Confirmed Rate'}
+                  </span>
+                </span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-100 text-[11px] text-slate-600">
+                <span>Formula:</span>
+                <span className="font-mono font-semibold text-slate-800">
+                  {variation.additional_quantity} {variation.unit} × {formatINR(variation.unit_rate)} = {formatINR(variation.total_amount)}
                 </span>
               </div>
               <div className="flex justify-between py-1 font-bold">
@@ -558,6 +720,291 @@ export default function VariationDetailsPage() {
                 This is a brand new scope item not included in original BOQ. 100% additional billable work.
               </p>
             )}
+          </div>
+        </div>
+
+        {/* Written Instruction, Notice Deadline & Multi-Step Approval Chain */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* 1. Written Instruction & Human Confirmation Gate */}
+          <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                1. Written Instruction Record
+              </span>
+              {variation.instruction?.text ? (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Recorded ({variation.instruction.channel.toUpperCase()})
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                  Missing — Blocks Approval Send
+                </span>
+              )}
+            </div>
+
+            {variation.instruction?.text ? (
+              <div className="text-xs text-slate-700 space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                <p>
+                  <strong>From:</strong> {variation.instruction.instructed_by} •{' '}
+                  <span className="text-slate-500">{formatIndianDateTime(variation.instruction.instructed_at)}</span>
+                </p>
+                <p className="italic text-slate-800">&ldquo;{variation.instruction.text}&rdquo;</p>
+                {variation.instruction.photo_name && (
+                  <p className="text-[11px] text-slate-500">Attachment: {variation.instruction.photo_name}</p>
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handleRecordInstruction} className="space-y-2 bg-rose-50/40 p-3 rounded-xl border border-rose-200">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Who instructed?"
+                    value={instBy}
+                    onChange={(e) => setInstBy(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                  />
+                  <select
+                    value={instChannel}
+                    onChange={(e) => setInstChannel(e.target.value as InstructionChannel)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                  >
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="email">Email</option>
+                    <option value="site">Site</option>
+                    <option value="verbal">Verbal</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="Instruction text..."
+                  value={instText}
+                  onChange={(e) => setInstText(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 text-xs bg-white"
+                />
+                <button
+                  type="submit"
+                  className="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+                >
+                  Save Instruction
+                </button>
+              </form>
+            )}
+
+            {/* Human Final Decision Gate */}
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              {variation.reviewed_confirmed_by ? (
+                <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Reviewed and confirmed by {variation.reviewed_confirmed_by}
+                </span>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 w-full">
+                  <input
+                    type="text"
+                    value={reviewerName}
+                    onChange={(e) => setReviewerName(e.target.value)}
+                    placeholder="Reviewer name"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleHumanConfirm}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+                  >
+                    Confirm Human Review
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 2. Claim Notice Deadline Tracker */}
+          {(() => {
+            const notice = getNoticeStatus(
+              variation.notice_date || variation.created_at,
+              variation.notice_deadline_days,
+              variation.approval_status
+            );
+            return (
+              <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-brand-600" />
+                    Claim Notice Deadline Tracker
+                  </span>
+                  <span title={notice.tooltip} className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${notice.badgeClass}`}>
+                    {notice.label}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">{notice.tooltip}</p>
+                <div className="grid grid-cols-2 gap-2.5 items-end">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Notice Date
+                    </label>
+                    <input
+                      type="date"
+                      value={editingNoticeDate}
+                      onChange={(e) => setEditingNoticeDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Deadline (Days)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={editingNoticeDays}
+                        onChange={(e) => setEditingNoticeDays(Number(e.target.value) || 28)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveNoticeSettings}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold shrink-0"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* Multi-Step Approval Chain: Consultant -> Project Manager -> Client */}
+        {(() => {
+          const chain = getApprovalChain(variation);
+          const waitingOn = getWaitingOnLabel(chain);
+          return (
+            <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Multi-Step Approval Chain (v{variation.current_version || 1})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Route: Consultant → Project Manager → Client
+                  </p>
+                </div>
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-brand-50 text-brand-800 border border-brand-200">
+                  {waitingOn}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {chain.map((step, idx) => {
+                  const isStepApproved = step.decision === 'approve';
+                  const isStepRejected = step.decision === 'reject';
+                  const isStepRevision = step.decision === 'request_revision';
+                  const prevApproved = idx === 0 || chain[idx - 1].decision === 'approve';
+
+                  return (
+                    <div
+                      key={step.role}
+                      className={`p-3.5 rounded-xl border space-y-2 ${
+                        isStepApproved
+                          ? 'bg-emerald-50/60 border-emerald-200'
+                          : isStepRejected
+                            ? 'bg-rose-50/60 border-rose-200'
+                            : isStepRevision
+                              ? 'bg-amber-50/60 border-amber-200'
+                              : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-900">
+                          {idx + 1}. {step.label}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                          {step.decision.replace('_', ' ')}
+                        </span>
+                      </div>
+
+                      {step.timestamp ? (
+                        <div className="text-[11px] text-slate-600 space-y-0.5">
+                          <p>Date: {formatIndianDateTime(step.timestamp)}</p>
+                          <p>Doc Version: v{step.version}</p>
+                          {step.comment && <p className="italic">&ldquo;{step.comment}&rdquo;</p>}
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="text-[11px] text-slate-500">
+                            {prevApproved ? 'Ready for review' : 'Waiting for previous step'}
+                          </p>
+                          {prevApproved && (
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleApprovalStepDecision(step.role, 'approve')}
+                                className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleApprovalStepDecision(step.role, 'request_revision')}
+                                className="px-2 py-1 rounded bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold"
+                              >
+                                Revision
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleApprovalStepDecision(step.role, 'reject')}
+                                className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <input
+                type="text"
+                value={stepComment}
+                onChange={(e) => setStepComment(e.target.value)}
+                placeholder="Optional step review comment (applied when clicking Approve / Revision / Reject above)..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50"
+              />
+            </div>
+          );
+        })()}
+
+        {/* Evidence Pack Order Checklist */}
+        <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+          <span className="text-xs font-bold text-slate-900 uppercase tracking-wide block">
+            Standard Evidence Pack Order
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px]">
+            {[
+              { n: '1. Written Instruction', ok: Boolean(variation.instruction?.text) },
+              { n: '2. BOQ / Drawing / Spec Ref', ok: Boolean(variation.matched_reference || scopeItem) },
+              { n: '3. Dated Before & After Photos', ok: files.length > 0 },
+              { n: '4. Approval History', ok: getApprovalChain(variation).some((s) => s.decision === 'approve') },
+              { n: '5. Final Amount', ok: Boolean(variation.final_amount ?? variation.total_amount) },
+            ].map((ev) => (
+              <div
+                key={ev.n}
+                className={`p-2 rounded-lg border font-medium ${
+                  ev.ok ? 'bg-white border-emerald-200 text-emerald-800' : 'bg-white/60 border-slate-200 text-slate-500'
+                }`}
+              >
+                {ev.ok ? '✓ ' : '○ '}
+                {ev.n}
+              </div>
+            ))}
           </div>
         </div>
 

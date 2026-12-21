@@ -35,6 +35,8 @@ export default function RequestDetailsAndComparePage() {
   const [loading, setLoading] = useState(true);
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [drawingsRef, setDrawingsRef] = useState('');
+  const [specsRef, setSpecsRef] = useState('');
 
   // Load initial request and project data
   useEffect(() => {
@@ -64,6 +66,8 @@ export default function RequestDetailsAndComparePage() {
 
         setRequest(foundReq);
         setProject(foundProj);
+        setDrawingsRef(foundProj.drawings_reference || '');
+        setSpecsRef(foundProj.specs_reference || '');
 
         const scopes = await dataStore.getScopeItems(foundProj.id);
         setScopeItems(scopes);
@@ -103,6 +107,9 @@ export default function RequestDetailsAndComparePage() {
           clientRequest: request.request_text,
           boqItems: scopeItems,
           projectId: project.id,
+          contractType: project.contract_type || 'remeasurable',
+          drawingsReference: drawingsRef,
+          specsReference: specsRef,
         }),
       });
 
@@ -243,6 +250,40 @@ export default function RequestDetailsAndComparePage() {
             <span>{error}</span>
           </div>
         )}
+
+        {/* Contract Type + Drawings & Specs Reference Inputs */}
+        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-center">
+            <span className="text-[10px] font-bold uppercase text-slate-400">Contract Type</span>
+            <span className="text-xs font-bold text-slate-800 mt-0.5">
+              {project.contract_type === 'lump_sum' ? 'Lump sum (Strict BOQ)' : 'Remeasurable (BOQ rates)'}
+            </span>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+              Drawings Reference (Optional)
+            </label>
+            <input
+              type="text"
+              value={drawingsRef}
+              onChange={(e) => setDrawingsRef(e.target.value)}
+              placeholder="e.g. DWG-A-204 Rev 3"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+              Specs Reference (Optional)
+            </label>
+            <input
+              type="text"
+              value={specsRef}
+              onChange={(e) => setSpecsRef(e.target.value)}
+              placeholder="e.g. SPEC-09210 Gypsum"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Two Column Layout: Comparison Result & Relevant Original BOQ Items */}
@@ -256,6 +297,9 @@ export default function RequestDetailsAndComparePage() {
                 <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
                   AI Scope Comparison Result
                 </h2>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200">
+                  AI suggestion, human decision
+                </span>
               </div>
               {comparison && (
                 <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
@@ -323,15 +367,18 @@ export default function RequestDetailsAndComparePage() {
                           <p className="leading-relaxed">{item.reasoning}</p>
                         </div>
 
-                        {/* Relevant BOQ item info */}
-                        {matchedBOQ && (
-                          <div className="text-xs text-slate-500 flex items-center justify-between bg-amber-50/50 p-2.5 rounded-lg border border-amber-100/60">
+                        {/* Relevant BOQ / Drawing / Spec reference */}
+                        {(item.reference_detail || matchedBOQ) && (
+                          <div className="text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2 bg-amber-50/50 p-2.5 rounded-lg border border-amber-100/60">
                             <span>
-                              Matched BOQ: <strong>{matchedBOQ.item_name}</strong>
+                              <strong className="text-amber-900">{item.reference_source || 'BOQ'} Reference:</strong>{' '}
+                              {item.reference_detail || matchedBOQ?.item_name}
                             </span>
-                            <span>
-                              Baseline: {matchedBOQ.quantity} {matchedBOQ.unit} @ {formatINR(matchedBOQ.unit_rate)}
-                            </span>
+                            {matchedBOQ && (
+                              <span className="font-mono text-[11px] text-slate-700">
+                                {matchedBOQ.quantity} {matchedBOQ.unit} @ {formatINR(matchedBOQ.unit_rate)}
+                              </span>
+                            )}
                           </div>
                         )}
 
@@ -392,6 +439,7 @@ export default function RequestDetailsAndComparePage() {
                                 // If we have a matched BOQ item, pass its rate
                                 const matchedItem = scopeItems.find((s) => s.id === item.boq_item_id);
                                 if (matchedItem) params.set('rate', String(matchedItem.unit_rate));
+                                if (item.reference_detail) params.set('ref', item.reference_detail);
                                 router.push(`/requests/${requestId}/variation/new?${params.toString()}`);
                               }}
                               className="inline-flex items-center gap-1.5 bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shadow-xs"

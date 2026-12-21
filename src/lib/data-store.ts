@@ -12,13 +12,12 @@ import {
   DEMO_PROJECT,
   DEMO_PROJECT_ID,
   DEMO_SCOPE_ITEMS,
-  DEMO_CLIENT_REQUEST,
-  DEMO_VARIATION,
+  DEMO_CLIENT_REQUESTS,
+  DEMO_VARIATIONS,
   DEMO_VARIATION_ID,
   DEMO_VARIATION_FILES,
   DEMO_VARIATION_EVENTS,
   DEMO_CONTRACTOR,
-  DEMO_APPROVAL_TOKEN,
 } from './demo-data';
 import { isLiveSupabaseConfigured, supabase } from './supabase/client';
 import { calculatePreWorkReadiness, calculateCompletionReadiness } from './formatters';
@@ -103,14 +102,19 @@ export const dataStore = {
 
     let projects = getLocalStore<Project[]>('projects', []);
     if (projects.length === 0) {
-      // Seed with demo project by default for instant delight
+      // Seed with Dubai Villa demo project by default for instant delight
       projects = [DEMO_PROJECT];
       setLocalStore('projects', projects);
       setLocalStore(`scope_${DEMO_PROJECT.id}`, DEMO_SCOPE_ITEMS);
-      setLocalStore(`requests_${DEMO_PROJECT.id}`, [DEMO_CLIENT_REQUEST]);
-      setLocalStore(`variations_${DEMO_PROJECT.id}`, [DEMO_VARIATION]);
-      setLocalStore(`files_${DEMO_VARIATION.id}`, DEMO_VARIATION_FILES);
-      setLocalStore(`events_${DEMO_VARIATION.id}`, DEMO_VARIATION_EVENTS);
+      setLocalStore(`requests_${DEMO_PROJECT.id}`, DEMO_CLIENT_REQUESTS);
+      setLocalStore(`variations_${DEMO_PROJECT.id}`, DEMO_VARIATIONS);
+      for (const v of DEMO_VARIATIONS) {
+        setLocalStore(
+          `files_${v.id}`,
+          DEMO_VARIATION_FILES.filter((f) => f.variation_id === v.id)
+        );
+      }
+      setLocalStore(`events_${DEMO_VARIATION_ID}`, DEMO_VARIATION_EVENTS);
     }
 
     // Enhance with live counts
@@ -485,6 +489,27 @@ export const dataStore = {
       newApprovalStatus = 'Revision Requested';
     }
 
+    const existingChain = Array.isArray(variation.approval_chain) && variation.approval_chain.length === 3
+      ? variation.approval_chain
+      : [
+          { role: 'consultant' as const, label: 'Consultant', decision: 'approve' as const, timestamp: now, version: variation.current_version },
+          { role: 'project_manager' as const, label: 'Project Manager', decision: 'approve' as const, timestamp: now, version: variation.current_version },
+          { role: 'client' as const, label: 'Client', decision: 'pending' as const, timestamp: null, version: variation.current_version },
+        ];
+
+    const updatedChain = existingChain.map((step) =>
+      step.role === 'client'
+        ? {
+            ...step,
+            decision: isApproved ? ('approve' as const) : isRejected ? ('reject' as const) : ('request_revision' as const),
+            decided_by: 'Client (Approval Portal)',
+            timestamp: now,
+            comment: comment || null,
+            version: variation.current_version,
+          }
+        : step
+    );
+
     await this.updateVariation(variation.id, {
       client_decision: decision,
       client_decision_at: now,
@@ -493,6 +518,7 @@ export const dataStore = {
       status: newStatus,
       approved_version: isApproved ? variation.current_version : variation.approved_version,
       pre_work_readiness_score: isApproved ? 100 : variation.pre_work_readiness_score,
+      approval_chain: updatedChain,
     });
 
     const eventType = isApproved ? 'approved' : isRejected ? 'rejected' : 'revision_requested';
@@ -602,9 +628,14 @@ export const dataStore = {
     setLocalStore('projects', filtered);
 
     setLocalStore(`scope_${DEMO_PROJECT_ID}`, DEMO_SCOPE_ITEMS);
-    setLocalStore(`requests_${DEMO_PROJECT_ID}`, [DEMO_CLIENT_REQUEST]);
-    setLocalStore(`variations_${DEMO_PROJECT_ID}`, [DEMO_VARIATION]);
-    setLocalStore(`files_${DEMO_VARIATION_ID}`, DEMO_VARIATION_FILES);
+    setLocalStore(`requests_${DEMO_PROJECT_ID}`, DEMO_CLIENT_REQUESTS);
+    setLocalStore(`variations_${DEMO_PROJECT_ID}`, DEMO_VARIATIONS);
+    for (const v of DEMO_VARIATIONS) {
+      setLocalStore(
+        `files_${v.id}`,
+        DEMO_VARIATION_FILES.filter((f) => f.variation_id === v.id)
+      );
+    }
     setLocalStore(`events_${DEMO_VARIATION_ID}`, DEMO_VARIATION_EVENTS);
 
     return DEMO_PROJECT;

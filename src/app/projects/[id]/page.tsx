@@ -111,6 +111,16 @@ export default function ProjectDetailsPage() {
                 {project.project_name}
               </h1>
               <StatusBadge status={project.status} size="sm" />
+              <span
+                title={
+                  project.contract_type === 'lump_sum'
+                    ? 'Lump sum: missing BOQ items are classified as Needs Clarification, never automatic extra.'
+                    : 'Remeasurable: extra work is priced from contract BOQ unit rates.'
+                }
+                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200"
+              >
+                {project.contract_type === 'lump_sum' ? 'Lump sum' : 'Remeasurable (BOQ rates)'}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
@@ -126,6 +136,32 @@ export default function ProjectDetailsPage() {
                 <MapPin className="w-3.5 h-3.5 text-slate-400" />
                 {project.site_address}
               </span>
+            </div>
+
+            {/* Contract Type & Drawings / Specs Quick Bar */}
+            <div className="flex flex-wrap items-center gap-2 pt-2 text-[11px]">
+              <button
+                type="button"
+                onClick={async () => {
+                  const nextType = project.contract_type === 'lump_sum' ? 'remeasurable' : 'lump_sum';
+                  const updated = await dataStore.updateProject(project.id, { contract_type: nextType });
+                  if (updated) setProject(updated);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 transition-colors"
+                title="Click to switch contract type between Lump sum and Remeasurable (BOQ rates)"
+              >
+                Switch to: {project.contract_type === 'lump_sum' ? 'Remeasurable (BOQ rates)' : 'Lump sum'}
+              </button>
+              {project.drawings_reference && (
+                <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-medium">
+                  Drawings: {project.drawings_reference}
+                </span>
+              )}
+              {project.specs_reference && (
+                <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 font-medium">
+                  Specs: {project.specs_reference}
+                </span>
+              )}
             </div>
           </div>
 

@@ -63,7 +63,34 @@ export type EvidenceStage =
   | 'during'
   | 'after'
   | 'quotation'
-  | 'boq';
+  | 'boq'
+  | 'instruction';
+
+export type ContractType = 'lump_sum' | 'remeasurable';
+
+export type InstructionChannel = 'verbal' | 'whatsapp' | 'email' | 'site';
+
+export interface InstructionRecord {
+  instructed_by: string;
+  instructed_at: string;
+  channel: InstructionChannel;
+  text: string;
+  photo_url?: string | null;
+  photo_name?: string | null;
+}
+
+export type ApprovalStepRole = 'consultant' | 'project_manager' | 'client';
+export type ApprovalStepDecision = 'pending' | 'approve' | 'reject' | 'request_revision';
+
+export interface ApprovalChainStep {
+  role: ApprovalStepRole;
+  label: string;
+  decision: ApprovalStepDecision;
+  decided_by?: string | null;
+  timestamp?: string | null;
+  comment?: string | null;
+  version: number;
+}
 
 export interface Profile {
   id: string;
@@ -80,6 +107,9 @@ export interface Project {
   client_name: string;
   client_phone?: string | null;
   site_address?: string | null;
+  contract_type?: ContractType;
+  drawings_reference?: string | null;
+  specs_reference?: string | null;
   status: 'active' | 'completed' | 'archived' | 'Active' | 'Completed' | 'Archived';
   created_at: string;
   updated_at?: string;
@@ -144,6 +174,16 @@ export interface Variation {
   pre_work_readiness_score: number;
   completion_readiness_score: number;
   billing_status: BillingStatus;
+  // New VaryTrail governance fields
+  instruction?: InstructionRecord | null;
+  notice_date?: string | null;
+  notice_deadline_days?: number | null;
+  approval_chain?: ApprovalChainStep[] | null;
+  reviewed_confirmed_by?: string | null;
+  reviewed_confirmed_at?: string | null;
+  rate_source?: 'contract_boq' | 'ai_suggestion' | 'manual' | null;
+  ai_suggested_rate?: boolean | null;
+  matched_reference?: string | null;
   created_at: string;
   updated_at: string;
   // Relations
@@ -191,10 +231,13 @@ export interface ScopeComparisonResult {
     boq_item_name?: string;
     classification: VariationClassification;
     reasoning: string;
+    reference_source?: 'BOQ' | 'Drawings' | 'Specs' | 'None';
+    reference_detail?: string;
     suggested_additional_quantity?: number | null;
     suggested_unit?: string | null;
     needs_clarification_questions?: string[];
   }[];
   overall_summary: string;
   confidence: 'high' | 'medium' | 'low';
+  contract_type_applied?: ContractType;
 }

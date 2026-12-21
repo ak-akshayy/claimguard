@@ -13,6 +13,9 @@ export default function NewProjectPage() {
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [siteAddress, setSiteAddress] = useState('');
+  const [contractType, setContractType] = useState<'lump_sum' | 'remeasurable'>('remeasurable');
+  const [drawingsRef, setDrawingsRef] = useState('');
+  const [specsRef, setSpecsRef] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({});
@@ -34,6 +37,9 @@ export default function NewProjectPage() {
         client_name: clientName.trim(),
         client_phone: clientPhone.trim() || '',
         site_address: siteAddress.trim() || '',
+        contract_type: contractType,
+        drawings_reference: drawingsRef.trim() || '',
+        specs_reference: specsRef.trim() || '',
         status: 'active',
       });
 
@@ -163,6 +169,69 @@ export default function NewProjectPage() {
             {fieldErrors.site_address && (
               <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.site_address[0]}</p>
             )}
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <label className="block text-xs font-bold text-slate-800">
+              Contract Type <span className="text-rose-500">*</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setContractType('remeasurable')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  contractType === 'remeasurable'
+                    ? 'bg-white border-brand-500 ring-2 ring-brand-500/20'
+                    : 'bg-white/60 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <span className="text-xs font-bold text-slate-900 block">Remeasurable (BOQ rates)</span>
+                <span className="text-[11px] text-slate-500 block mt-0.5">
+                  Extra work priced from BOQ unit rates.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setContractType('lump_sum')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  contractType === 'lump_sum'
+                    ? 'bg-white border-brand-500 ring-2 ring-brand-500/20'
+                    : 'bg-white/60 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <span className="text-xs font-bold text-slate-900 block">Lump sum</span>
+                <span className="text-[11px] text-slate-500 block mt-0.5">
+                  Missing BOQ item is &ldquo;Needs clarification&rdquo;, never automatic extra.
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Drawings Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={drawingsRef}
+                onChange={(e) => setDrawingsRef(e.target.value)}
+                placeholder="e.g. DWG-A-204 Rev 3, DWG-E-102"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Specifications Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={specsRef}
+                onChange={(e) => setSpecsRef(e.target.value)}
+                placeholder="e.g. SPEC-09210 Gypsum, SPEC-26510 LED"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
           </div>
 
           <div className="pt-2">

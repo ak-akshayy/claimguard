@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { compareScopeWithBOQ } from '@/lib/gemini';
-import { ScopeItem } from '@/types/database';
+import { ContractType, ScopeItem } from '@/types/database';
 import { assertProjectOwnership, getCurrentUserProfile } from '@/lib/server-helpers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -27,10 +27,13 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { clientRequest, boqItems, projectId } = body as {
+    const { clientRequest, boqItems, projectId, contractType, drawingsReference, specsReference } = body as {
       clientRequest: string;
       boqItems: ScopeItem[];
       projectId?: string;
+      contractType?: ContractType;
+      drawingsReference?: string | null;
+      specsReference?: string | null;
     };
 
     if (!clientRequest || typeof clientRequest !== 'string' || clientRequest.trim().length === 0) {
@@ -61,7 +64,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: msg }, { status: 403 });
     }
 
-    const comparison = await compareScopeWithBOQ(clientRequest.trim(), boqItems);
+    const comparison = await compareScopeWithBOQ(clientRequest.trim(), boqItems, {
+      contractType,
+      drawingsReference,
+      specsReference,
+    });
 
     // Primary structured classification fields
     const primaryItem = comparison.classified_items?.[0] || {

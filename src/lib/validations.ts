@@ -44,6 +44,9 @@ export const projectCreateSchema = z.object({
   client_name: z.string().min(1, 'Client name is required').max(100),
   client_phone: z.string().max(25).optional().default(''),
   site_address: z.string().max(500).optional().default(''),
+  contract_type: z.enum(['lump_sum', 'remeasurable']).optional().default('remeasurable'),
+  drawings_reference: z.string().max(1000).optional().nullable().default(''),
+  specs_reference: z.string().max(1000).optional().nullable().default(''),
   status: z
     .enum(['active', 'completed', 'archived', 'Active', 'Completed', 'Archived'])
     .default('active'),
@@ -148,6 +151,38 @@ export const variationCreateSchema = z.object({
   final_quantity: z.coerce.number().positive().optional().nullable(),
   final_amount: z.coerce.number().positive().optional().nullable(),
   contractor_confirmed_completion: z.boolean().optional().nullable(),
+  instruction: z
+    .object({
+      instructed_by: z.string().min(1, 'Instructed by is required').max(150),
+      instructed_at: z.string().min(1, 'Instruction date & time is required'),
+      channel: z.enum(['verbal', 'whatsapp', 'email', 'site']),
+      text: z.string().min(1, 'Instruction text is required').max(3000),
+      photo_url: z.string().optional().nullable(),
+      photo_name: z.string().optional().nullable(),
+    })
+    .optional()
+    .nullable(),
+  notice_date: z.string().optional().nullable(),
+  notice_deadline_days: z.coerce.number().int().min(1).max(365).optional().nullable(),
+  approval_chain: z
+    .array(
+      z.object({
+        role: z.enum(['consultant', 'project_manager', 'client']),
+        label: z.string(),
+        decision: z.enum(['pending', 'approve', 'reject', 'request_revision']),
+        decided_by: z.string().optional().nullable(),
+        timestamp: z.string().optional().nullable(),
+        comment: z.string().optional().nullable(),
+        version: z.number().int().min(1),
+      })
+    )
+    .optional()
+    .nullable(),
+  reviewed_confirmed_by: z.string().max(150).optional().nullable(),
+  reviewed_confirmed_at: z.string().optional().nullable(),
+  rate_source: z.enum(['contract_boq', 'ai_suggestion', 'manual']).optional().nullable(),
+  ai_suggested_rate: z.boolean().optional().nullable(),
+  matched_reference: z.string().max(500).optional().nullable(),
 });
 
 export const variationUpdateSchema = variationCreateSchema.omit({ project_id: true }).partial();

@@ -65,8 +65,34 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md', c
     lg: 'px-3 py-1.5 text-sm font-medium',
   };
 
+  const getTooltip = (s: string) => {
+    const key = s.toLowerCase();
+    if (key === 'approved') return 'Signed off by Consultant, PM, and Client.';
+    if (key === 'pending' || key === 'awaiting approval' || key === 'awaiting_approval')
+      return 'Waiting for review in the approval chain.';
+    if (key === 'revision requested' || key === 'revision_requested')
+      return 'Reviewer asked for scope or rate clarification.';
+    if (key === 'rejected') return 'Declined by reviewer; not billable.';
+    if (key === 'completed') return 'Site work finished with completion evidence.';
+    if (key === 'draft') return 'Recorded locally; needs human confirmation before sending.';
+    if (key === 'paid') return 'Payment received and settled.';
+    if (key === 'billed') return 'Invoice submitted to client.';
+    if (key === 'unbilled' || key === 'not billed' || key === 'not_billed')
+      return 'Not yet included in a payment invoice.';
+    if (key === 'needs clarification' || key === 'needs_clarification')
+      return 'Missing BOQ/drawing/spec detail; clarify before claiming.';
+    if (key === 'potential additional work' || key === 'potential_additional_work')
+      return 'New scope item outside original contract baseline.';
+    if (key.includes('quantity') || key.includes('spec'))
+      return 'Change to existing BOQ item quantity or material specification.';
+    if (key === 'already included' || key === 'already_included')
+      return 'Already covered by original contract scope.';
+    return `Status: ${s}`;
+  };
+
   return (
     <span
+      title={getTooltip(status)}
       className={`inline-flex items-center gap-1.5 rounded-full border ring-1 ${getStyle(
         status
       )} ${sizeClasses[size]} ${className}`}

@@ -13,14 +13,17 @@ import {
   LogOut,
   Building2,
   HardHat,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { logoutAction } from '@/app/actions/auth-actions';
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
   const { user, signOut } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   if (pathname.startsWith('/approve/')) {
@@ -35,9 +38,10 @@ export const Navbar: React.FC = () => {
   };
 
   const navLinks = [
-    { href: '/dashboard', label: 'Dashboard', icon: FolderKanban },
-    { href: '/projects', label: 'Projects', icon: Building2 },
-    { href: '/variations', label: 'Variations', icon: FileText },
+    { href: '/dashboard', label: t('dashboard'), icon: FolderKanban },
+    { href: '/projects', label: t('projects'), icon: Building2 },
+    { href: '/variations', label: t('variations'), icon: FileText },
+    { href: '/settings', label: t('settings'), icon: Settings },
   ];
 
   return (
@@ -82,12 +86,20 @@ export const Navbar: React.FC = () => {
 
           {/* Clean Right Actions */}
           <div className="hidden sm:flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
+              title="Toggle EN / AR (RTL)"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              {lang === 'en' ? 'EN / العربية' : 'العربية / EN'}
+            </button>
             <Link
               href="/projects/new"
               className="flex items-center gap-1.5 bg-navy-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors"
             >
               <PlusCircle className="w-3.5 h-3.5 text-brand-400" />
-              New Project
+              {t('new_project')}
             </Link>
 
             {user ? (

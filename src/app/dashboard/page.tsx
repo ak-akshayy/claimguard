@@ -19,16 +19,19 @@ import {
 import { dataStore } from '@/lib/data-store';
 import { Project, Variation, Profile } from '@/types/database';
 import { formatINR } from '@/lib/formatters';
+import { getNoticeStatus } from '@/lib/notice-utils';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ReadinessBar } from '@/components/ReadinessBar';
 import { logoutAction, getSessionProfileAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
 
 type DashboardTab = 'projects' | 'attention' | 'variations';
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user, signOut, quickDemoLogin, setSessionUser } = useAuth();
+  const { t } = useLanguage();
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -84,7 +87,7 @@ export default function DashboardPage() {
       setDemoLoading(true);
       await dataStore.loadDemoProject();
       quickDemoLogin();
-      setSuccessBanner('Demo project "2BHK Renovation, Delhi" loaded.');
+      setSuccessBanner('Demo project "Palm Jumeirah Villa Fit-Out, Dubai" loaded (3 variations + 1 near-overdue notice).');
       await loadData();
     } catch (e) {
       console.error('Error loading demo project:', e);
@@ -135,7 +138,12 @@ export default function DashboardPage() {
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 6);
 
-  const attentionCount = pendingApprovals.length + unbilledApprovedVariations.length;
+  const noticesDueSoon = variations.filter((v) => {
+    const info = getNoticeStatus(v.notice_date || v.created_at, v.notice_deadline_days, v.approval_status);
+    return info.urgency === 'amber' || info.urgency === 'red';
+  });
+
+  const attentionCount = pendingApprovals.length + unbilledApprovedVariations.length + noticesDueSoon.length;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
@@ -158,7 +166,7 @@ export default function DashboardPage() {
       <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Welcome, {profile?.full_name || user?.full_name || 'Contractor'}
+            {t('welcome')}, {profile?.full_name || user?.full_name || 'Contractor'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             {profile?.business_name || user?.business_name || 'Manage your projects and extra work claims'}
@@ -173,7 +181,7 @@ export default function DashboardPage() {
             className="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium px-3 py-2 rounded-xl transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5 text-brand-500" />
-            {demoLoading ? 'Reloading...' : 'Reload demo data'}
+            {demoLoading ? 'Reloading...' : t('reload_demo')}
           </button>
 
           <Link
@@ -181,7 +189,7 @@ export default function DashboardPage() {
             className="inline-flex items-center gap-1.5 bg-navy-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition-colors"
           >
             <Plus className="w-4 h-4 text-brand-400" />
-            New Project
+            {t('new_project')}
           </Link>
 
           <button
@@ -189,16 +197,16 @@ export default function DashboardPage() {
             onClick={handleSignOut}
             className="text-xs font-medium text-slate-500 hover:text-rose-600 px-2.5 py-2 rounded-xl transition-colors"
           >
-            Logout
+            {t('logout')}
           </button>
         </div>
       </div>
 
-      {/* 4 Clean Summary Tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* 5 Clean Summary Tiles (including Notices due soon) */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-medium text-slate-500">Projects</span>
+            <span className="text-xs font-medium text-slate-500">{t('projects')}</span>
             <FolderKanban className="w-4 h-4 text-slate-400" />
           </div>
           <p className="text-2xl font-bold text-slate-900">{projects.length}</p>
@@ -206,7 +214,7 @@ export default function DashboardPage() {
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-medium text-slate-500">Pending Approvals</span>
+            <span className="text-xs font-medium text-slate-500">{t('pending_approvals')}</span>
             <Clock className="w-4 h-4 text-amber-500" />
           </div>
           <p className="text-2xl font-bold text-amber-600">{pendingApprovals.length}</p>
@@ -214,7 +222,7 @@ export default function DashboardPage() {
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-medium text-slate-500">Approved Claims</span>
+            <span className="text-xs font-medium text-slate-500">{t('approved_claims')}</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-bold text-emerald-600">{approvedVariations.length}</p>
@@ -222,7 +230,7 @@ export default function DashboardPage() {
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-medium text-slate-500">Unbilled / At Risk</span>
+            <span className="text-xs font-medium text-slate-500">{t('unbilled_at_risk')}</span>
             <Receipt className="w-4 h-4 text-brand-500" />
           </div>
           <p className="text-xl sm:text-2xl font-bold text-slate-900 truncate">
@@ -234,6 +242,28 @@ export default function DashboardPage() {
             </p>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('attention')}
+          title="Variations with contractual notice deadline under 7 days or overdue"
+          className={`text-left rounded-2xl border p-4 sm:p-5 transition-colors ${
+            noticesDueSoon.length > 0
+              ? 'bg-amber-50/70 border-amber-300 hover:bg-amber-50'
+              : 'bg-white border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-slate-700">{t('notices_due_soon')}</span>
+            <Clock className={`w-4 h-4 ${noticesDueSoon.length > 0 ? 'text-amber-600' : 'text-slate-400'}`} />
+          </div>
+          <p className={`text-2xl font-bold ${noticesDueSoon.length > 0 ? 'text-amber-700' : 'text-slate-900'}`}>
+            {noticesDueSoon.length}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {noticesDueSoon.length > 0 ? 'Under 7 days / overdue' : 'All notices on track'}
+          </p>
+        </button>
       </div>
 
       {/* Clean Tabbed Workspace */}
