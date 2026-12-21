@@ -11,12 +11,15 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- 2. AUTOMATIC UPDATED_AT TRIGGER FUNCTION
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.set_updated_at()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
 BEGIN
     NEW.updated_at = TIMEZONE('utc'::text, NOW());
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 -- ============================================================================
 -- 3. TABLE DEFINITIONS
@@ -465,7 +468,7 @@ CREATE OR REPLACE FUNCTION public.get_variation_by_approval_token(token TEXT)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     token_hash TEXT;
@@ -536,7 +539,7 @@ CREATE OR REPLACE FUNCTION public.submit_client_decision(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     token_hash TEXT;
