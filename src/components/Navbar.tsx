@@ -10,23 +10,19 @@ import {
   PlusCircle,
   Menu,
   X,
-  Sparkles,
   LogOut,
   Building2,
   HardHat,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { dataStore } from '@/lib/data-store';
-import { logoutAction, demoLoginAction } from '@/app/actions/auth-actions';
+import { logoutAction } from '@/app/actions/auth-actions';
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, signOut, quickDemoLogin } = useAuth();
+  const { user, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
 
-  // If on client approval page, hide the contractor navigation bar
   if (pathname.startsWith('/approve/')) {
     return null;
   }
@@ -38,30 +34,14 @@ export const Navbar: React.FC = () => {
     router.refresh();
   };
 
-  const handleLoadDemo = async () => {
-    try {
-      setDemoLoading(true);
-      await dataStore.loadDemoProject();
-      await demoLoginAction();
-      quickDemoLogin();
-      router.push('/projects/demo-proj-2bhk-delhi');
-      router.refresh();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setDemoLoading(false);
-      setMobileMenuOpen(false);
-    }
-  };
-
   const navLinks = [
     { href: '/dashboard', label: 'Dashboard', icon: FolderKanban },
     { href: '/projects', label: 'Projects', icon: Building2 },
-    { href: '/variations', label: 'All Variations', icon: FileText },
+    { href: '/variations', label: 'Variations', icon: FileText },
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-slate-200/80 shadow-xs backdrop-blur-md bg-white/95">
+    <header className="sticky top-0 z-40 bg-white/95 border-b border-slate-200/80 backdrop-blur-md">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="flex items-center justify-between h-16">
           {/* Brand Logo */}
@@ -69,36 +49,27 @@ export const Navbar: React.FC = () => {
             <Image
               src="/varytrail-logo.png"
               alt="VaryTrail logo"
-              width={144}
-              height={42}
+              width={136}
+              height={40}
               priority
-              className="h-9 w-auto rounded-xl object-contain bg-navy-900 px-2.5 py-1 shadow-sm group-hover:opacity-95 transition-opacity"
+              className="h-9 w-auto rounded-xl object-contain bg-navy-900 px-2.5 py-1 shadow-xs group-hover:opacity-95 transition-opacity"
             />
-            <div className="hidden sm:block">
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-sm text-slate-900 tracking-tight">VaryTrail</span>
-                <span className="text-[10px] font-bold uppercase bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded tracking-wider">
-                  India
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium -mt-0.5">
-                Every Change. Clearly Tracked.
-              </p>
-            </div>
           </Link>
 
           {/* Desktop Nav Items */}
           <nav className="hidden md:flex items-center gap-1">
             {navLinks.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+              const isActive =
+                pathname === item.href ||
+                (item.href !== '/' && pathname.startsWith(item.href));
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-slate-100 text-slate-900'
+                      ? 'bg-slate-100 text-slate-900 font-semibold'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
@@ -109,40 +80,27 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Action buttons & Contractor Profile */}
-          <div className="hidden sm:flex items-center gap-2.5">
-            <button
-              onClick={handleLoadDemo}
-              disabled={demoLoading}
-              className="flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-brand-500 hover:from-amber-600 hover:to-brand-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm hover:shadow transition-all"
-              title="Instantly loads 2BHK Delhi Renovation sample BOQ & client request"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {demoLoading ? 'Loading Demo...' : 'Load Demo Project'}
-            </button>
-
+          {/* Clean Right Actions */}
+          <div className="hidden sm:flex items-center gap-3">
             <Link
               href="/projects/new"
-              className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
+              className="flex items-center gap-1.5 bg-navy-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors"
             >
-              <PlusCircle className="w-3.5 h-3.5" />
+              <PlusCircle className="w-3.5 h-3.5 text-brand-400" />
               New Project
             </Link>
 
             {user ? (
-              <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-                <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-700">
+              <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+                <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
                   <HardHat className="w-4 h-4 text-brand-600" />
                 </div>
-                <div className="text-left hidden lg:block">
-                  <p className="text-xs font-bold text-slate-800 leading-none truncate max-w-[120px]">
-                    {user.business_name || user.full_name}
-                  </p>
-                  <p className="text-[10px] text-slate-500 mt-0.5 leading-none">{user.full_name}</p>
-                </div>
+                <span className="text-xs font-semibold text-slate-700 hidden lg:block truncate max-w-[140px]">
+                  {user.full_name}
+                </span>
                 <button
                   onClick={handleSignOut}
-                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition-colors"
+                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
                   title="Sign out"
                 >
                   <LogOut className="w-4 h-4" />
@@ -159,23 +117,13 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Mobile menu button */}
-          <div className="flex items-center gap-2 sm:hidden">
-            <button
-              onClick={handleLoadDemo}
-              disabled={demoLoading}
-              className="flex items-center gap-1 bg-amber-500 text-white text-[11px] font-bold px-2 py-1.5 rounded-md"
-            >
-              <Sparkles className="w-3 h-3" />
-              Demo
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-600 hover:bg-slate-100"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-          </div>
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="sm:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+            aria-label="Toggle menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
 
         {/* Mobile menu dropdown */}
@@ -189,8 +137,8 @@ export const Navbar: React.FC = () => {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold ${
-                    isActive ? 'bg-slate-100 text-slate-900' : 'text-slate-600'
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium ${
+                    isActive ? 'bg-slate-100 text-slate-900 font-semibold' : 'text-slate-600'
                   }`}
                 >
                   <Icon className="w-4 h-4 text-slate-500" />
@@ -203,26 +151,23 @@ export const Navbar: React.FC = () => {
               <Link
                 href="/projects/new"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 w-full bg-slate-900 text-white text-xs font-semibold py-2.5 rounded-lg"
+                className="flex items-center justify-center gap-2 w-full bg-navy-900 text-white text-xs font-semibold py-2.5 rounded-xl"
               >
-                <PlusCircle className="w-4 h-4" />
-                Create New Project
+                <PlusCircle className="w-4 h-4 text-brand-400" />
+                New Project
               </Link>
 
               {user ? (
-                <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 text-xs">
-                  <div>
-                    <span className="font-bold text-slate-800 block">{user.business_name}</span>
-                    <span className="text-slate-500 text-[11px]">{user.email}</span>
-                  </div>
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-xs">
+                  <span className="font-semibold text-slate-800">{user.full_name}</span>
                   <button
                     onClick={async () => {
                       setMobileMenuOpen(false);
                       await handleSignOut();
                     }}
-                    className="text-rose-600 font-bold px-2 py-1 hover:underline"
+                    className="text-rose-600 font-semibold"
                   >
-                    Logout
+                    Sign out
                   </button>
                 </div>
               ) : (
@@ -231,7 +176,7 @@ export const Navbar: React.FC = () => {
                   onClick={() => setMobileMenuOpen(false)}
                   className="text-center text-xs font-semibold text-brand-600 py-2"
                 >
-                  Contractor Sign In
+                  Sign In
                 </Link>
               )}
             </div>
