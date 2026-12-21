@@ -49,14 +49,24 @@ function setLocalStore<T>(key: string, val: T): void {
 }
 
 export const dataStore = {
-  // Check if live Supabase is active
+  // Check if live Supabase is active AND a user is signed in with Supabase Auth
   isSupabaseActive(): boolean {
     return isLiveSupabaseConfigured();
   },
 
+  async hasLiveAuthUser(): Promise<boolean> {
+    if (!isLiveSupabaseConfigured()) return false;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      return Boolean(session?.user);
+    } catch {
+      return false;
+    }
+  },
+
   // Current contractor profile
   async getCurrentProfile() {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
@@ -67,7 +77,7 @@ export const dataStore = {
   },
 
   async updateProfile(profile: Partial<typeof DEMO_CONTRACTOR>) {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         await supabase.from('profiles').update(profile).eq('id', user.id);
@@ -83,7 +93,7 @@ export const dataStore = {
   // PROJECTS
   // ----------------------------------------------------
   async getProjects(): Promise<Project[]> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase
         .from('projects')
         .select('*')
@@ -125,7 +135,7 @@ export const dataStore = {
   },
 
   async getProject(id: string): Promise<Project | null> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase.from('projects').select('*').eq('id', id).single();
       if (!error && data) return data;
     }
@@ -140,7 +150,7 @@ export const dataStore = {
       created_at: new Date().toISOString(),
     };
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase.from('projects').insert([newProject]).select().single();
       if (!error && data) return data;
     }
@@ -161,7 +171,7 @@ export const dataStore = {
       updated_at: new Date().toISOString(),
     };
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase
         .from('projects')
         .update({ ...updates, updated_at: updated.updated_at })
@@ -184,7 +194,7 @@ export const dataStore = {
   // SCOPE ITEMS (Original BOQ)
   // ----------------------------------------------------
   async getScopeItems(projectId: string): Promise<ScopeItem[]> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase
         .from('scope_items')
         .select('*')
@@ -207,7 +217,7 @@ export const dataStore = {
       created_at: new Date().toISOString(),
     }));
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase.from('scope_items').insert(formatted).select();
       if (!error && data) return data;
     }
@@ -219,7 +229,7 @@ export const dataStore = {
   },
 
   async updateScopeItem(id: string, projectId: string, updates: Partial<ScopeItem>): Promise<ScopeItem | null> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data } = await supabase.from('scope_items').update(updates).eq('id', id).select().single();
       if (data) return data;
     }
@@ -234,7 +244,7 @@ export const dataStore = {
   },
 
   async deleteScopeItem(id: string, projectId: string): Promise<void> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       await supabase.from('scope_items').delete().eq('id', id);
       return;
     }
@@ -247,7 +257,7 @@ export const dataStore = {
   // CLIENT REQUESTS
   // ----------------------------------------------------
   async getClientRequests(projectId: string): Promise<ClientRequest[]> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase
         .from('client_requests')
         .select('*')
@@ -268,7 +278,7 @@ export const dataStore = {
       created_at: new Date().toISOString(),
     };
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase.from('client_requests').insert([newReq]).select().single();
       if (!error && data) return data;
     }
@@ -283,7 +293,7 @@ export const dataStore = {
   // VARIATIONS
   // ----------------------------------------------------
   async getVariations(projectId?: string): Promise<Variation[]> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       let query = supabase.from('variations').select('*').order('created_at', { ascending: false });
       if (projectId) {
         query = query.eq('project_id', projectId);
@@ -307,7 +317,7 @@ export const dataStore = {
   },
 
   async getVariation(id: string): Promise<Variation | null> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase.from('variations').select('*').eq('id', id).single();
       if (!error && data) return data;
     }
@@ -327,7 +337,7 @@ export const dataStore = {
       updated_at: new Date().toISOString(),
     };
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data, error } = await supabase.from('variations').insert([newVar]).select().single();
       if (!error && data) return data;
     }
@@ -360,7 +370,7 @@ export const dataStore = {
     updated.pre_work_readiness_score = calculatePreWorkReadiness(updated);
     updated.completion_readiness_score = calculateCompletionReadiness(updated, files);
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data } = await supabase.from('variations').update(updated).eq('id', id).select().single();
       if (data) return data;
     }
@@ -500,7 +510,7 @@ export const dataStore = {
   // EVIDENCE FILES & AUDIT EVENTS
   // ----------------------------------------------------
   async getVariationFiles(variationId: string): Promise<VariationFile[]> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data } = await supabase.from('variation_files').select('*').eq('variation_id', variationId);
       if (data) return data;
     }
@@ -521,7 +531,7 @@ export const dataStore = {
       uploaded_at: new Date().toISOString(),
     };
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data } = await supabase.from('variation_files').insert([newFile]).select().single();
       if (data) return data;
     }
@@ -546,7 +556,7 @@ export const dataStore = {
   },
 
   async getVariationEvents(variationId: string): Promise<VariationEvent[]> {
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       const { data } = await supabase
         .from('variation_events')
         .select('*')
@@ -570,7 +580,7 @@ export const dataStore = {
       created_at: new Date().toISOString(),
     };
 
-    if (this.isSupabaseActive()) {
+    if (await this.hasLiveAuthUser()) {
       await supabase.from('variation_events').insert([newEvent]);
       return;
     }

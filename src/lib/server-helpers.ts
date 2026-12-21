@@ -52,6 +52,17 @@ export function generateApprovalToken(): {
  * Retrieves the currently authenticated contractor profile.
  * Throws or returns null if unauthenticated.
  */
+export async function isAuthenticatedWithSupabase(): Promise<boolean> {
+  if (!isLiveSupabaseConfigured()) return false;
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    return Boolean(user);
+  } catch {
+    return false;
+  }
+}
+
 export async function getCurrentUserProfile(): Promise<Profile | null> {
   if (isLiveSupabaseConfigured()) {
     const supabase = await createClient();
@@ -60,24 +71,20 @@ export async function getCurrentUserProfile(): Promise<Profile | null> {
       error: authError,
     } = await supabase.auth.getUser();
 
-    if (authError || !user) {
-      return null;
+    if (!authError && user) {
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (!profileError && profile) {
+        return profile as Profile;
+      }
     }
-
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError || !profile) {
-      return null;
-    }
-
-    return profile as Profile;
   }
 
-  // Local / demonstration fallback: verify signed mock session cookie
+  // Fallback: verify signed demo session cookie
   const cookieStore = await cookies();
   const mockCookie = cookieStore.get('claimguard_mock_session');
   if (mockCookie?.value) {
@@ -100,7 +107,7 @@ export async function assertProjectOwnership(projectId: string): Promise<Project
     throw new Error('Unauthorized: Authentication required.');
   }
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data: project, error } = await supabase
       .from('projects')
@@ -139,7 +146,7 @@ export async function assertVariationOwnership(variationId: string): Promise<{
     throw new Error('Unauthorized: Authentication required.');
   }
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data: variation, error: varError } = await supabase
       .from('variations')
@@ -186,7 +193,7 @@ export async function assertRequestOwnership(requestId: string): Promise<{
     throw new Error('Unauthorized: Authentication required.');
   }
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data: clientReq, error: reqError } = await supabase
       .from('client_requests')
@@ -289,7 +296,7 @@ export async function createVariationEvent(
   eventType: VariationEvent['event_type'],
   eventDetails: Record<string, unknown> = {}
 ): Promise<void> {
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     await supabase.from('variation_events').insert({
       variation_id: variationId,

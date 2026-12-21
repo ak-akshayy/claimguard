@@ -16,6 +16,7 @@ import {
   createVariationEvent,
   calculatePreWorkReadinessScore,
   calculateCompletionReadinessScore,
+  isAuthenticatedWithSupabase,
 } from '@/lib/server-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { isLiveSupabaseConfigured } from '@/lib/supabase/client';
@@ -47,7 +48,7 @@ export async function createProjectAction(rawInput: unknown) {
     updated_at: new Date().toISOString(),
   };
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('projects')
@@ -80,7 +81,7 @@ export async function updateProjectAction(projectId: string, rawInput: unknown) 
     };
   }
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('projects')
@@ -117,7 +118,7 @@ export async function createVariationAction(rawInput: unknown) {
 
   // Guardrail: Prevent duplicate variation creation from same client request
   if (parsed.data.client_request_id) {
-    if (isLiveSupabaseConfigured()) {
+    if (await isAuthenticatedWithSupabase()) {
       const supabase = await createClient();
       const { data: existing } = await supabase
         .from('variations')
@@ -154,7 +155,7 @@ export async function createVariationAction(rawInput: unknown) {
     updated_at: new Date().toISOString(),
   };
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('variations')
@@ -186,7 +187,7 @@ export async function generateApprovalLinkAction(variationId: string) {
 
   const { rawToken, tokenHash, expiresAt } = generateApprovalToken();
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { error } = await supabase
       .from('variations')
@@ -263,7 +264,7 @@ export async function saveScopeItemsAction(
     };
   });
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const rowsToInsert = validatedItems.map((it) => ({
       ...it,
@@ -299,7 +300,7 @@ export async function createClientRequestAction(rawInput: unknown) {
 
   const requestDate = parsed.data.request_date || new Date().toISOString();
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('client_requests')
@@ -355,7 +356,7 @@ export async function submitCompletionFormAction(
 
   const updatedStatus = confirmed ? 'Completed' : variation.status;
 
-  const currentFiles = isLiveSupabaseConfigured()
+  const currentFiles = await isAuthenticatedWithSupabase()
     ? await (async () => {
         const supabase = await createClient();
         const { data } = await supabase.from('variation_files').select('*').eq('variation_id', variation.id);
@@ -374,7 +375,7 @@ export async function submitCompletionFormAction(
 
   const newCompletionScore = calculateCompletionReadinessScore(updatedVariationData, currentFiles);
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('variations')
@@ -435,7 +436,7 @@ export async function updateBillingStatusAction(
 ) {
   const { variation } = await assertVariationOwnership(variationId);
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('variations')
@@ -510,7 +511,7 @@ export async function uploadCompletionEvidenceAction(
   }
 
   // 3. Check total image limit (Max 5 images)
-  const existingFiles = isLiveSupabaseConfigured()
+  const existingFiles = await isAuthenticatedWithSupabase()
     ? await (async () => {
         const supabase = await createClient();
         const { data } = await supabase
@@ -562,7 +563,7 @@ export async function uploadCompletionEvidenceAction(
   // 5. Store files and link to variation
   const uploadedFiles: VariationFile[] = [];
 
-  if (isLiveSupabaseConfigured()) {
+  if (await isAuthenticatedWithSupabase()) {
     const supabase = await createClient();
 
     for (const photo of photos) {

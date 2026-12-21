@@ -69,8 +69,10 @@ export async function middleware(request: NextRequest) {
     } catch {
       isAuthenticated = false;
     }
-  } else {
-    // Local / demo mode: verify signed mock session cookie
+  }
+
+  // Fallback: verify signed demo session cookie if not authenticated via Supabase
+  if (!isAuthenticated) {
     const mockSession = request.cookies.get('claimguard_mock_session');
     if (mockSession?.value) {
       const verified = await verifySessionCookie<{ id: string }>(mockSession.value);

@@ -199,17 +199,13 @@ export async function demoLoginAction(): Promise<AuthActionResult> {
         email: demoEmail,
         password: demoPassword,
       });
-      if (error) {
-        return { success: false, error: error.message };
+      if (!error) {
+        return { success: true };
       }
-      return { success: true };
     }
-    return {
-      success: false,
-      error: 'Demo account is not configured for live Supabase mode. Please sign in or sign up.',
-    };
   }
 
+  // Signed demo contractor session (works both in local mode and when live Supabase has no DEMO_USER_* configured)
   const cookieStore = await cookies();
   const profile = {
     id: 'contractor-demo-uuid',
