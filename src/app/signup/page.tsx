@@ -9,6 +9,7 @@ import { signupAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
 import { isSupabaseEnvMissing } from '@/lib/supabase/client';
 import { dataStore } from '@/lib/data-store';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -116,6 +117,18 @@ export default function SignupPage() {
               <span>{error}</span>
             </div>
           )}
+
+          <div className="mb-4 space-y-3">
+            <GoogleSignInButton label="Sign up with Google" onError={(msg) => setError(msg)} />
+            <div className="relative text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <span className="relative bg-white px-3 text-[11px] font-medium text-slate-400">
+                or create account with email
+              </span>
+            </div>
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

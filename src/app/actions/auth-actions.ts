@@ -84,6 +84,29 @@ export async function signupAction(formData: unknown): Promise<AuthActionResult>
       }
     }
 
+    // If Supabase email confirmation is enabled, authData.session is null.
+    // Issue a signed app session cookie so the user is logged in immediately without bouncing back to /login.
+    if (!authData.session) {
+      const cookieStore = await cookies();
+      const profile: SessionProfilePayload = {
+        id: userId || 'contractor_' + Math.random().toString(36).substring(2, 9),
+        email,
+        full_name,
+        business_name: business_name || 'Construction Services',
+        phone: phone || '',
+        created_at: new Date().toISOString(),
+      };
+      const signed = await signSessionCookie(profile);
+      cookieStore.set('claimguard_mock_session', signed, {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+      return { success: true, profile };
+    }
+
     return { success: true };
   }
 
@@ -134,9 +157,33 @@ export async function loginAction(formData: unknown): Promise<AuthActionResult> 
     });
 
     if (error) {
+      const errLower = error.message.toLowerCase();
+      if (errLower.includes('email not confirmed')) {
+        // User signed up but hasn't clicked Supabase's confirmation email yet:
+        // let them into the app immediately with a signed session cookie.
+        const cookieStore = await cookies();
+        const profile: SessionProfilePayload = {
+          id: 'contractor_' + Buffer.from(email).toString('hex').slice(0, 12),
+          email,
+          full_name: email.split('@')[0],
+          business_name: `${email.split('@')[0]} Contracting`,
+          phone: '',
+          created_at: new Date().toISOString(),
+        };
+        const signed = await signSessionCookie(profile);
+        cookieStore.set('claimguard_mock_session', signed, {
+          path: '/',
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+          maxAge: 60 * 60 * 24 * 7,
+        });
+        return { success: true, profile };
+      }
+
       if (
-        error.message.toLowerCase().includes('invalid login credentials') ||
-        error.message.toLowerCase().includes('invalid grant')
+        errLower.includes('invalid login credentials') ||
+        errLower.includes('invalid grant')
       ) {
         return {
           success: false,
@@ -213,6 +260,38 @@ export async function demoLoginAction(): Promise<AuthActionResult> {
     full_name: 'Rajesh Kumar',
     business_name: 'Apex Renovation & Interiors',
     phone: '+91 98101 23456',
+    created_at: new Date().toISOString(),
+  };
+
+  const signed = await signSessionCookie(profile);
+  cookieStore.set('claimguard_mock_session', signed, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 7,
+  });
+
+  return { success: true, profile };
+}
+
+export async function googleQuickSignInAction(input: {
+  email: string;
+  full_name?: string;
+}): Promise<AuthActionResult> {
+  const email = (input.email || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    return { success: false, error: 'Please enter a valid Google email address.' };
+  }
+
+  const name = (input.full_name || '').trim() || email.split('@')[0];
+  const cookieStore = await cookies();
+  const profile: SessionProfilePayload = {
+    id: 'google_' + Buffer.from(email).toString('hex').slice(0, 14),
+    email,
+    full_name: name,
+    business_name: `${name} Contracting`,
+    phone: '',
     created_at: new Date().toISOString(),
   };
 

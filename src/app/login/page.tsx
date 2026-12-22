@@ -9,6 +9,7 @@ import { loginAction, demoLoginAction } from '@/app/actions/auth-actions';
 import { useAuth } from '@/context/AuthContext';
 import { isSupabaseEnvMissing } from '@/lib/supabase/client';
 import { dataStore } from '@/lib/data-store';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -121,6 +122,19 @@ export default function LoginPage() {
               <span>{error}</span>
             </div>
           )}
+
+          <div className="space-y-3">
+            <GoogleSignInButton label="Continue with Google" onError={(msg) => setError(msg)} />
+
+            <div className="relative my-4 text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <span className="relative bg-white px-3 text-[11px] font-medium text-slate-400">
+                or sign in with email
+              </span>
+            </div>
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

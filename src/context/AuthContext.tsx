@@ -54,33 +54,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             business_name: profile.business_name || session.user.user_metadata?.business_name || 'Construction Services',
             phone: profile.phone || session.user.user_metadata?.phone || '',
           });
+          setLoading(false);
+          return;
+        }
+      }
+
+      // Fallback: sync from server signed cookie if present, else localStorage
+      const serverProfile = await getSessionProfileAction().catch(() => null);
+      if (serverProfile) {
+        const syncedUser: UserProfile = {
+          id: serverProfile.id,
+          email: serverProfile.email || '',
+          full_name: serverProfile.full_name,
+          business_name: serverProfile.business_name || '',
+          phone: serverProfile.phone || '',
+        };
+        setUser(syncedUser);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('claimguard_auth_user', JSON.stringify(syncedUser));
         }
       } else {
-        // Local mode: sync from server signed cookie if present, else localStorage
-        const serverProfile = await getSessionProfileAction().catch(() => null);
-        if (serverProfile) {
-          const syncedUser: UserProfile = {
-            id: serverProfile.id,
-            email: serverProfile.email || '',
-            full_name: serverProfile.full_name,
-            business_name: serverProfile.business_name || '',
-            phone: serverProfile.phone || '',
-          };
-          setUser(syncedUser);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('claimguard_auth_user', JSON.stringify(syncedUser));
-          }
-        } else {
-          const stored = typeof window !== 'undefined' ? localStorage.getItem('claimguard_auth_user') : null;
-          if (stored) {
-            try {
-              setUser(JSON.parse(stored));
-            } catch {
-              setUser(null);
-            }
-          } else {
+        const stored = typeof window !== 'undefined' ? localStorage.getItem('claimguard_auth_user') : null;
+        if (stored) {
+          try {
+            setUser(JSON.parse(stored));
+          } catch {
             setUser(null);
           }
+        } else {
+          setUser(null);
         }
       }
       setLoading(false);
