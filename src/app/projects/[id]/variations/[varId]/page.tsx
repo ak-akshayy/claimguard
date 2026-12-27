@@ -89,6 +89,15 @@ export default function VariationDetailsPage() {
   const [instChannel, setInstChannel] = useState<InstructionChannel>('whatsapp');
   const [instText, setInstText] = useState('');
 
+  // Approval Lock & Versioning (v1 -> v2)
+  const [showReviseForm, setShowReviseForm] = useState(false);
+  const [revTitle, setRevTitle] = useState('');
+  const [revDesc, setRevDesc] = useState('');
+  const [revQty, setRevQty] = useState<number>(1);
+  const [revUnit, setRevUnit] = useState('');
+  const [revRate, setRevRate] = useState<number>(0);
+  const [revNote, setRevNote] = useState('');
+
   const loadAll = async () => {
     try {
       setLoading(true);
@@ -128,6 +137,11 @@ export default function VariationDetailsPage() {
         (v.notice_date || v.created_at || new Date().toISOString()).split('T')[0]
       );
       setReviewerName(v.reviewed_confirmed_by || 'Rajesh Kumar');
+      setRevTitle(v.title || '');
+      setRevDesc(v.description || '');
+      setRevQty(v.additional_quantity ?? 1);
+      setRevUnit(v.unit || '');
+      setRevRate(v.unit_rate ?? 0);
 
       if (v.scope_item_id && proj) {
         const scopes = await dataStore.getScopeItems(proj.id);
@@ -158,9 +172,21 @@ export default function VariationDetailsPage() {
     try {
       setGeneratingToken(true);
       setError(null);
-      const result = await generateApprovalLinkAction(variationId);
-      if (!result.success) {
-        setError(result.error || 'Failed to generate approval link.');
+      let tokenGenerated = false;
+      try {
+        const result = await generateApprovalLinkAction(variationId);
+        if (result.success) tokenGenerated = true;
+      } catch {
+        // Server action may not see browser localStorage in demo mode
+      }
+
+      if (!tokenGenerated && !(await dataStore.hasLiveAuthUser())) {
+        await dataStore.generateApprovalToken(variationId);
+        tokenGenerated = true;
+      }
+
+      if (!tokenGenerated) {
+        setError('Failed to generate approval link.');
         return;
       }
       setSuccessMessage('Secure 7-day client approval link generated successfully.');
@@ -421,6 +447,36 @@ export default function VariationDetailsPage() {
     }
   };
 
+  const handleReviseVersion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!variation) return;
+    const total = (Number(revQty) || 0) * (Number(revRate) || 0);
+    if (total <= 0) {
+      setError('Quantity and unit rate must be greater than zero.');
+      return;
+    }
+    const updated = await dataStore.reviseVariationVersion(
+      variation.id,
+      {
+        title: revTitle.trim() || variation.title,
+        description: revDesc.trim(),
+        additional_quantity: Number(revQty),
+        unit: revUnit.trim() || variation.unit || 'units',
+        unit_rate: Number(revRate),
+        total_amount: total,
+        note: revNote.trim() || undefined,
+      },
+      reviewerName || 'Contractor'
+    );
+    if (updated) {
+      setShowReviseForm(false);
+      setRevNote('');
+      setVariation(updated);
+      setSuccessMessage(`Created v${updated.current_version}. Previous approved version locked in history; fresh approval is required.`);
+      await loadAll();
+    }
+  };
+
   if (loading) {
     return (
       <div className="py-24 text-center">
@@ -497,8 +553,13 @@ export default function VariationDetailsPage() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded">
-                CLAIM-VO-{variation.id.slice(-6).toUpperCase()}
+                VO-{variation.id.slice(-6).toUpperCase()} • v{variation.current_version || 1}
               </span>
+              {isApproved && (
+                <span className="text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                  Locked (Approved v{variation.approved_version || variation.current_version || 1})
+                </span>
+              )}
               <StatusBadge status={variation.approval_status} size="sm" />
               <StatusBadge status={variation.status} size="sm" />
               <StatusBadge status={variation.billing_status} size="sm" />
@@ -550,7 +611,114 @@ export default function VariationDetailsPage() {
               type="completion"
             />
           </div>
+          <p className="text-[11px] text-slate-500">
+            Note: Readiness scores measure documentation completeness only, not legal enforceability.
+          </p>
         </div>
+
+        {/* Approval Lock & Version Revision Controls (H1 / H2 / H3) */}
+        {(isApproved || (variation.version_history && variation.version_history.length > 0)) && (
+          <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wide block">
+                  Version Control &amp; Approval Lock (Current: v{variation.current_version || 1})
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {isApproved
+                    ? 'Approved version is immutable. Editing scope, quantity, or price creates a new version requiring fresh client approval.'
+                    : 'Previous approved versions are preserved in immutable history below.'}
+                </span>
+              </div>
+              {isApproved && (
+                <button
+                  type="button"
+                  onClick={() => setShowReviseForm(!showReviseForm)}
+                  className="px-3 py-1.5 rounded-xl bg-navy-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                >
+                  {showReviseForm ? 'Cancel Revision' : `Edit Price / Scope (Create v${(variation.current_version || 1) + 1})`}
+                </button>
+              )}
+            </div>
+
+            {showReviseForm && (
+              <form onSubmit={handleReviseVersion} className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
+                <span className="text-xs font-bold text-amber-900 block">
+                  Create Revision v{(variation.current_version || 1) + 1} (Locks v{variation.current_version || 1} &amp; resets approval)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={revTitle}
+                    onChange={(e) => setRevTitle(e.target.value)}
+                    placeholder="Variation title"
+                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                  />
+                  <input
+                    type="text"
+                    value={revNote}
+                    onChange={(e) => setRevNote(e.target.value)}
+                    placeholder="Reason for revision (e.g. Updated quantity)"
+                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.1"
+                    required
+                    value={revQty}
+                    onChange={(e) => setRevQty(Number(e.target.value))}
+                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white font-mono"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={revUnit}
+                    onChange={(e) => setRevUnit(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    min="1"
+                    required
+                    value={revRate}
+                    onChange={(e) => setRevRate(Number(e.target.value))}
+                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white font-mono"
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">
+                    New Total: {formatINR((Number(revQty) || 0) * (Number(revRate) || 0))}
+                  </span>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold"
+                  >
+                    Save as v{(variation.current_version || 1) + 1} &amp; Request Re-Approval
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {variation.version_history && variation.version_history.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[11px] font-bold text-slate-600 block">Archived Versions:</span>
+                {variation.version_history.map((vh) => (
+                  <div key={vh.version} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <strong>v{vh.version}</strong> ({vh.approval_status}) — {vh.additional_quantity} {vh.unit} @ {formatINR(vh.unit_rate)} = <strong>{formatINR(vh.total_amount)}</strong>
+                    </span>
+                    <span className="text-slate-400">{formatIndianDateTime(vh.updated_at)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Requirement 3: 8-Stage Audit Lifecycle Timeline */}
         <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-4">
@@ -1052,6 +1220,16 @@ export default function VariationDetailsPage() {
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   {copied ? 'Copied!' : 'Copy Link'}
                 </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `VaryTrail Variation Approval (${project.project_name}): "${variation.title}" — ${formatINR(variation.total_amount)}. Please review & approve here: ${approvalUrl}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 transition-colors"
+                >
+                  WhatsApp
+                </a>
                 <Link
                   href={`/approve/${variation.approval_token}`}
                   target="_blank"

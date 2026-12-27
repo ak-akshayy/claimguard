@@ -130,6 +130,8 @@ export interface ScopeItem {
   unit_rate: number;
   total_amount: number;
   specification?: string | null;
+  inclusions?: string | null;
+  exclusions?: string | null;
   source: string;
   created_at: string;
   updated_at?: string;
@@ -140,8 +142,25 @@ export interface ClientRequest {
   project_id: string;
   request_text: string;
   request_date: string;
+  photo_url?: string | null;
   status: 'new' | 'analyzed' | 'converted' | 'ignored' | 'Pending' | 'Converted' | 'Ignored';
   created_at: string;
+}
+
+export interface VariationVersionSnapshot {
+  version: number;
+  title: string;
+  description?: string | null;
+  additional_quantity?: number | null;
+  unit?: string | null;
+  unit_rate?: number | null;
+  total_amount?: number | null;
+  contractor_classification?: VariationClassification | null;
+  approval_status: ApprovalStatus;
+  approved_at?: string | null;
+  updated_at: string;
+  updated_by?: string | null;
+  note?: string | null;
 }
 
 export interface Variation {
@@ -184,6 +203,12 @@ export interface Variation {
   rate_source?: 'contract_boq' | 'ai_suggestion' | 'manual' | null;
   ai_suggested_rate?: boolean | null;
   matched_reference?: string | null;
+  material_impact?: string | null;
+  labour_impact?: string | null;
+  schedule_impact_days?: number | null;
+  estimated_completion_time?: string | null;
+  ai_overridden?: boolean | null;
+  version_history?: VariationVersionSnapshot[] | null;
   created_at: string;
   updated_at: string;
   // Relations
@@ -220,6 +245,8 @@ export interface ExtractedBOQItem {
   unit_rate: number;
   total_amount: number;
   specification: string;
+  inclusions?: string;
+  exclusions?: string;
   uncertain_fields: string[];
   confidence_score: number;
 }

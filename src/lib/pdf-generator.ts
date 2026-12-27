@@ -133,7 +133,21 @@ export function generateEvidenceClaimPDF({
   doc.text(doc.splitTextToSize(refLine, pageWidth - 36), 18, currentY + 9.5);
   currentY += 20;
 
-  // 3. DATED BEFORE & AFTER PHOTOS
+  // 3. CLIENT REQUEST & 4. AI RESULT (AI suggestion, human decision)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text('3. CLIENT REQUEST & 4. AI COMPARISON RESULT (AI suggestion, human decision)', 14, currentY);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(71, 85, 105);
+  const reqText = clientRequest?.request_text || variation.description || 'Site variation request';
+  const aiLine = `Request: "${reqText}" | AI Classification: ${variation.ai_classification || 'N/A'} | Contractor Confirmed: ${variation.contractor_classification || 'N/A'} | Notice Date: ${variation.notice_date ? formatIndianDateTime(variation.notice_date) : 'N/A'} (${variation.notice_deadline_days || 28}d) | Est. Time: ${variation.estimated_completion_time || 'TBD'}`;
+  const splitAi = doc.splitTextToSize(aiLine, pageWidth - 28);
+  doc.text(splitAi, 14, currentY + 4.5);
+  currentY += splitAi.length * 3.8 + 6;
+
+  // 5. DATED BEFORE & AFTER PHOTOS
   if (files.length > 0) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -253,10 +267,10 @@ export function generateEvidenceClaimPDF({
     ? formatIndianDateTime(variation.client_decision_at)
     : 'Client Signed';
 
-  doc.text(`Approval Status: ${approvalStatus}`, 18, currentY + 11);
+  doc.text(`Approval Status: ${approvalStatus} (v${variation.approved_version || variation.current_version || 1})`, 18, currentY + 11);
   doc.text(`Approval Timestamp: ${decisionDate}`, 18, currentY + 15);
   doc.text(
-    `Client Note: ${variation.client_comment ? `"${variation.client_comment}"` : 'Approved without reservation'}`,
+    `Approval Link: ${variation.approval_token ? `/approve/${variation.approval_token}` : 'N/A'} | Note: ${variation.client_comment ? `"${variation.client_comment}"` : 'Approved'}`,
     18,
     currentY + 19,
     { maxWidth: 75 }

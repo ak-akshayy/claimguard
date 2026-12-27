@@ -143,6 +143,13 @@ export default function DashboardPage() {
     return info.urgency === 'amber' || info.urgency === 'red';
   });
 
+  const completedVariations = variations.filter(
+    (v) => (v.status || '').toLowerCase() === 'completed' || Boolean(v.contractor_confirmed_completion)
+  );
+
+  const paidVariations = variations.filter((v) => (v.billing_status || '').toLowerCase() === 'paid');
+  const paidTotal = paidVariations.reduce((sum, v) => sum + (v.final_amount ?? v.total_amount ?? 0), 0);
+
   const attentionCount = pendingApprovals.length + unbilledApprovedVariations.length + noticesDueSoon.length;
 
   return (
@@ -226,6 +233,7 @@ export default function DashboardPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-bold text-emerald-600">{approvedVariations.length}</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">{completedVariations.length} completed</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
@@ -236,11 +244,10 @@ export default function DashboardPage() {
           <p className="text-xl sm:text-2xl font-bold text-slate-900 truncate">
             {formatINR(totalValueAtRisk)}
           </p>
-          {unbilledApprovedTotal > 0 && (
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {formatINR(unbilledApprovedTotal)} approved &amp; unbilled
-            </p>
-          )}
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {unbilledApprovedTotal > 0 ? `${formatINR(unbilledApprovedTotal)} unbilled • ` : ''}
+            {formatINR(paidTotal)} paid ({paidVariations.length})
+          </p>
         </div>
 
         <button

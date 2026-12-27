@@ -195,7 +195,7 @@ export const DEMO_VARIATIONS: Variation[] = [
         version: 1,
       },
     ],
-    created_at: daysAgo(19),
+    created_at: daysAgo(35),
     updated_at: daysAgo(6),
   },
   {

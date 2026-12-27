@@ -90,6 +90,12 @@ function VariationFromRequestForm() {
   const [confirmedByName, setConfirmedByName] = useState('Rajesh Kumar');
   const [humanConfirmed, setHumanConfirmed] = useState(false);
 
+  // Material, Labour & Schedule Impact (E2 / F1)
+  const [materialImpact, setMaterialImpact] = useState('');
+  const [labourImpact, setLabourImpact] = useState('');
+  const [scheduleImpactDays, setScheduleImpactDays] = useState<number>(2);
+  const [estimatedCompletionTime, setEstimatedCompletionTime] = useState('2-3 working days');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -240,21 +246,28 @@ function VariationFromRequestForm() {
     setError(null);
 
     try {
-      const result = await createVariationAction({
+      const variationPayload = {
         project_id: project.id,
         client_request_id: requestId,
         title: title.trim(),
         description: description.trim(),
         scope_item_id: scopeItemId || null,
-        ai_classification: aiClassification,
+        ai_classification: (searchParams.get('aiOriginal') as VariationClassification) || aiClassification,
         contractor_classification: contractorClassification,
+        ai_overridden:
+          searchParams.get('aiOverridden') === '1' ||
+          contractorClassification !== ((searchParams.get('aiOriginal') as VariationClassification) || aiClassification),
         additional_quantity: Number(additionalQuantity),
         unit: unit.trim(),
         unit_rate: Number(unitRate),
         total_amount: totalAmount,
-        status: 'draft',
-        approval_status: 'pending',
-        billing_status: 'not_billed',
+        status: 'draft' as const,
+        approval_status: 'pending' as const,
+        billing_status: 'not_billed' as const,
+        approved_version: 0,
+        current_version: 1,
+        pre_work_readiness_score: 0,
+        completion_readiness_score: 0,
         instruction: {
           instructed_by: instructedBy.trim(),
           instructed_at: new Date(instructedAt).toISOString(),
@@ -268,38 +281,47 @@ function VariationFromRequestForm() {
         approval_chain: createDefaultApprovalChain(1),
         reviewed_confirmed_by: confirmedByName.trim(),
         reviewed_confirmed_at: new Date().toISOString(),
-        rate_source: rateSource,
+        rate_source: rateSource as 'contract_boq' | 'ai_suggestion' | 'manual',
         ai_suggested_rate: rateSource === 'ai_suggestion',
         matched_reference:
           searchParams.get('ref') ||
           (matchedBoq ? `BOQ: ${matchedBoq.item_name} (${formatINR(matchedBoq.unit_rate)}/${matchedBoq.unit})` : null),
-      });
+        material_impact: materialImpact.trim() || null,
+        labour_impact: labourImpact.trim() || null,
+        schedule_impact_days: Number(scheduleImpactDays) || 0,
+        estimated_completion_time: estimatedCompletionTime.trim() || null,
+      };
 
-      if (!result.success) {
-        setError(result.error || 'Failed to create variation.');
-        setSubmitting(false);
-        return;
+      let variationId = '';
+      if (await dataStore.hasLiveAuthUser()) {
+        const result = await createVariationAction(variationPayload);
+        if (!result.success || !result.variation) {
+          setError(result.error || 'Failed to create variation.');
+          setSubmitting(false);
+          return;
+        }
+        variationId = result.variation.id;
+      } else {
+        const created = await dataStore.createVariation(variationPayload);
+        variationId = created.id;
       }
 
-      const variation = result.variation;
-
       // If before-work photo was uploaded, save it as a variation file
-      if (beforePhoto && variation) {
+      if (beforePhoto && variationId) {
         try {
-          await dataStore.uploadVariationFile(variation.id, {
+          await dataStore.uploadVariationFile(variationId, {
             url: beforePhoto,
             type: 'image',
             stage: 'before',
             name: beforePhotoName || 'before-work-photo.jpg',
           });
         } catch {
-          // Non-critical: photo save failure doesn't block variation creation
           console.error('Failed to save before-work photo');
         }
       }
 
       // Navigate to variation details page
-      router.push(`/projects/${project.id}/variations/${variation.id}`);
+      router.push(`/projects/${project.id}/variations/${variationId}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to create variation.';
       setError(msg);
@@ -653,6 +675,48 @@ function VariationFromRequestForm() {
                 <span className="text-lg font-black text-brand-700">
                   {formatINR(totalAmount)}
                 </span>
+              </div>
+            </div>
+
+            {/* Original vs Proposed + Material, Labour & Schedule Impact (E2) */}
+            <div className="pt-3 border-t border-slate-200/80 space-y-3">
+              {(() => {
+                const matched = scopeItems.find((s) => s.id === scopeItemId);
+                return matched ? (
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="font-bold text-slate-500 uppercase block">Original BOQ</span>
+                      <span className="text-slate-800">{matched.quantity} {matched.unit} @ {formatINR(matched.unit_rate)} = {formatINR(matched.total_amount)}</span>
+                    </div>
+                    <div>
+                      <span className="font-bold text-brand-700 uppercase block">Proposed (+Variation)</span>
+                      <span className="text-slate-900 font-semibold">{matched.quantity + (Number(additionalQuantity) || 0)} {unit} ({formatINR(matched.total_amount + totalAmount)})</span>
+                    </div>
+                  </div>
+                ) : null;
+              })()}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  value={materialImpact}
+                  onChange={(e) => setMaterialImpact(e.target.value)}
+                  placeholder="Material impact (e.g. 6 COB spots)"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                />
+                <input
+                  type="text"
+                  value={labourImpact}
+                  onChange={(e) => setLabourImpact(e.target.value)}
+                  placeholder="Labour impact (e.g. 2 electricians)"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                />
+                <input
+                  type="text"
+                  value={estimatedCompletionTime}
+                  onChange={(e) => setEstimatedCompletionTime(e.target.value)}
+                  placeholder="Est. completion time (e.g. 3 days)"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                />
               </div>
             </div>
           </div>

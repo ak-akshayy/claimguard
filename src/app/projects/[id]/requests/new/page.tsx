@@ -25,6 +25,7 @@ export default function NewClientRequestPage() {
   const [scopeItems, setScopeItems] = useState<ScopeItem[]>([]);
   const [requestText, setRequestText] = useState('');
   const [requestDate, setRequestDate] = useState('');
+  const [requestPhoto, setRequestPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -152,6 +153,28 @@ export default function NewClientRequestPage() {
             <p className="text-[11px] text-slate-400 mt-1">
               Leave blank to record as current date and time.
             </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Site / WhatsApp Screenshot Photo (Optional)
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file || file.size > 5 * 1024 * 1024) return;
+                const reader = new FileReader();
+                reader.onload = () => setRequestPhoto(reader.result as string);
+                reader.readAsDataURL(file);
+              }}
+              className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200"
+            />
+            {requestPhoto && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={requestPhoto} alt="Request attachment" className="mt-2 h-24 rounded-lg border border-slate-200 object-cover" />
+            )}
           </div>
 
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">

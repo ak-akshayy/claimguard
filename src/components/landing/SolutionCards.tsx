@@ -13,35 +13,35 @@ const SOLUTION_ITEMS = [
     icon: FileSearch,
     title: 'Understand scope',
     problem: '"Was this already included?"',
-    claimGuard:
+    varyTrail:
       'BOQ upload and item-level comparison with 4 classes: Already Included, Potential Additional Work, Quantity/Specification Change, Needs Clarification.',
   },
   {
     icon: Calculator,
     title: 'Price the change',
     problem: '"Yes bol diya, rate nahi bataya"',
-    claimGuard:
+    varyTrail:
       'Change impact estimate. Contractor confirms every number.',
   },
   {
     icon: Lock,
     title: 'Get approval',
     problem: '"I never approved this"',
-    claimGuard:
+    varyTrail:
       'Secure client link, Approval Lock, version history.',
   },
   {
     icon: Camera,
     title: 'Keep proof',
     problem: '"Photos and chats are scattered"',
-    claimGuard:
+    varyTrail:
       'Before/after photos and a chronological evidence pack.',
   },
   {
     icon: Receipt,
     title: 'Prepare the claim',
     problem: '"Bill is not ready"',
-    claimGuard:
+    varyTrail:
       'Payment status tracker and a dashboard for unbilled, approved and paid variations.',
   },
 ];
@@ -93,7 +93,7 @@ export const SolutionCards: React.FC = () => {
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-700 block mb-0.5">
                           VaryTrail
                         </span>
-                        <p className="text-slate-800 leading-relaxed">{item.claimGuard}</p>
+                        <p className="text-slate-800 leading-relaxed">{item.varyTrail}</p>
                       </div>
                     </div>
                   </div>

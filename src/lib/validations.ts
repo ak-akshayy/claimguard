@@ -64,6 +64,8 @@ export const scopeItemCreateSchema = z.object({
   unit_rate: z.coerce.number().nonnegative('Unit rate cannot be negative'),
   total_amount: z.coerce.number().nonnegative('Total amount cannot be negative'),
   specification: z.string().max(1000).optional().default(''),
+  inclusions: z.string().max(1000).optional().default(''),
+  exclusions: z.string().max(1000).optional().default(''),
   source: z.string().max(50).default('manual'),
 });
 
@@ -183,6 +185,11 @@ export const variationCreateSchema = z.object({
   rate_source: z.enum(['contract_boq', 'ai_suggestion', 'manual']).optional().nullable(),
   ai_suggested_rate: z.boolean().optional().nullable(),
   matched_reference: z.string().max(500).optional().nullable(),
+  material_impact: z.string().max(500).optional().nullable(),
+  labour_impact: z.string().max(500).optional().nullable(),
+  schedule_impact_days: z.coerce.number().int().min(0).max(365).optional().nullable(),
+  estimated_completion_time: z.string().max(200).optional().nullable(),
+  ai_overridden: z.boolean().optional().nullable(),
 });
 
 export const variationUpdateSchema = variationCreateSchema.omit({ project_id: true }).partial();

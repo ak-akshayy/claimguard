@@ -28,8 +28,8 @@ export const ReadinessBar: React.FC<ReadinessBarProps> = ({
   const getStatusText = (val: number, t: 'pre_work' | 'completion') => {
     if (t === 'pre_work') {
       if (val >= 100) return 'Client Approved • Safe to begin work';
-      if (val >= 60) return 'Pending Client Sign-off • Do not proceed without written approval';
-      return 'Incomplete Scope/Rate • Risk of payment rejection';
+      if (val >= 60) return 'Client approval is pending. This variation is not yet approved.';
+      return 'Client approval is pending. This variation is not yet approved.';
     } else {
       if (val >= 90) return '100% Evidence Ready • Approved for final claim submission';
       if (val >= 50) return 'Partial Evidence • Upload after-work completion photos';

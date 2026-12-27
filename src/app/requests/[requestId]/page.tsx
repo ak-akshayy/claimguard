@@ -37,6 +37,7 @@ export default function RequestDetailsAndComparePage() {
   const [error, setError] = useState<string | null>(null);
   const [drawingsRef, setDrawingsRef] = useState('');
   const [specsRef, setSpecsRef] = useState('');
+  const [overrideClassifications, setOverrideClassifications] = useState<Record<number, string>>({});
 
   // Load initial request and project data
   useEffect(() => {
@@ -347,7 +348,9 @@ export default function RequestDetailsAndComparePage() {
                 <div className="space-y-3">
                   {comparison.classified_items.map((item, idx) => {
                     const matchedBOQ = scopeItems.find((s) => s.id === item.boq_item_id);
-                    const canCreateVar = isVariationAllowed(item.classification);
+                    const effectiveClassification = overrideClassifications[idx] || item.classification;
+                    const isOverridden = Boolean(overrideClassifications[idx] && overrideClassifications[idx] !== item.classification);
+                    const canCreateVar = isVariationAllowed(effectiveClassification);
 
                     return (
                       <div
@@ -358,7 +361,36 @@ export default function RequestDetailsAndComparePage() {
                           <span className="font-bold text-sm text-slate-900">
                             {item.boq_item_name || 'Project Work Scope'}
                           </span>
-                          {getClassificationBadge(item.classification)}
+                          <div className="flex items-center gap-2">
+                            {isOverridden && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                Contractor Overridden
+                              </span>
+                            )}
+                            {getClassificationBadge(effectiveClassification)}
+                          </div>
+                        </div>
+
+                        {/* Contractor Override Dropdown (D5) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 px-3 py-2 rounded-lg border border-slate-200/80">
+                          <span className="font-semibold text-slate-600">
+                            Override AI Classification:
+                          </span>
+                          <select
+                            value={effectiveClassification}
+                            onChange={(e) =>
+                              setOverrideClassifications((prev) => ({
+                                ...prev,
+                                [idx]: e.target.value,
+                              }))
+                            }
+                            className="px-2 py-1 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                          >
+                            <option value="Already Included">Already Included (A)</option>
+                            <option value="Potential Additional Work">Potential Additional Work (B)</option>
+                            <option value="Quantity or Specification Change">Quantity or Specification Change (C)</option>
+                            <option value="Needs Clarification">Needs Clarification (D)</option>
+                          </select>
                         </div>
 
                         {/* Reason in simple contractor-friendly language */}
@@ -430,7 +462,9 @@ export default function RequestDetailsAndComparePage() {
                               type="button"
                               onClick={() => {
                                 const params = new URLSearchParams();
-                                params.set('classification', item.classification);
+                                params.set('classification', effectiveClassification);
+                                if (isOverridden) params.set('aiOverridden', '1');
+                                params.set('aiOriginal', item.classification);
                                 if (item.boq_item_id) params.set('boqItemId', item.boq_item_id);
                                 if (item.boq_item_name) params.set('title', `${item.boq_item_name} - Additional Work`);
                                 if (item.reasoning) params.set('description', item.reasoning);

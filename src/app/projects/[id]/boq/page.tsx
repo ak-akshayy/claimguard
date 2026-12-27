@@ -51,9 +51,23 @@ export default function BOQUploadPage() {
     const selected = e.target.files?.[0];
     if (!selected) return;
 
-    // Strict PDF check
-    if (selected.type !== 'application/pdf' && !selected.name.toLowerCase().endsWith('.pdf')) {
-      setError('Invalid file format. Please upload a PDF file only.');
+    if (selected.size === 0) {
+      setError('The selected file is empty (0 bytes). Please upload a valid BOQ file.');
+      setFile(null);
+      return;
+    }
+
+    const lower = selected.name.toLowerCase();
+    const isAllowed =
+      selected.type === 'application/pdf' ||
+      selected.type === 'text/csv' ||
+      selected.type.startsWith('image/') ||
+      selected.type.includes('spreadsheet') ||
+      selected.type.includes('ms-excel') ||
+      /\.(pdf|csv|xlsx|xls|jpg|jpeg|png|webp)$/i.test(lower);
+
+    if (!isAllowed) {
+      setError('Unsupported format. Please upload PDF, CSV/Excel (.csv, .xlsx), or Image (.jpg, .png, .webp).');
       setFile(null);
       return;
     }
@@ -183,6 +197,8 @@ export default function BOQUploadPage() {
         unit_rate: Number(item.unit_rate) || 0,
         total_amount: Number(item.total_amount) || 0,
         specification: item.specification || '',
+        inclusions: item.inclusions || '',
+        exclusions: item.exclusions || '',
         source: 'boq_upload',
       }));
 
@@ -253,7 +269,7 @@ export default function BOQUploadPage() {
         <input
           type="file"
           id="boq-file-input"
-          accept=".pdf,application/pdf"
+          accept=".pdf,.csv,.xlsx,.xls,.jpg,.jpeg,.png,.webp,application/pdf,text/csv,image/*"
           onChange={handleFileUpload}
           className="hidden"
         />
@@ -267,10 +283,10 @@ export default function BOQUploadPage() {
           </div>
           <div>
             <span className="text-sm font-bold text-slate-900 block">
-              {file ? file.name : 'Click to upload Quotation / BOQ PDF'}
+              {file ? file.name : 'Click to upload Quotation / BOQ (PDF, Excel/CSV, Image)'}
             </span>
             <span className="text-xs text-slate-500">
-              Accepts PDF files only, up to 10MB
+              Accepts PDF, CSV, Excel, or JPG/PNG/WEBP up to 10MB
             </span>
           </div>
         </label>
@@ -316,7 +332,7 @@ export default function BOQUploadPage() {
           <div className="p-3 bg-amber-50 border border-amber-200/90 rounded-xl text-xs text-amber-800 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              <strong>AI suggestion — contractor review required:</strong> Scanned quantities and rates are automated suggestions. Please audit line items before locking as contract baseline.
+              <strong>AI suggestion, human decision:</strong> Scanned quantities, rates, inclusions, and exclusions are automated suggestions. Audit and confirm before locking as contract baseline.
             </span>
           </div>
 
@@ -427,6 +443,22 @@ export default function BOQUploadPage() {
                         className="w-full px-2 py-1 rounded-md border border-slate-200 text-slate-600 text-[11px]"
                       />
                     </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs mt-2">
+                    <input
+                      type="text"
+                      value={item.inclusions || ''}
+                      onChange={(e) => handleItemChange(index, 'inclusions', e.target.value)}
+                      placeholder="Inclusions (e.g. GI framing, jointing tape)"
+                      className="w-full px-2 py-1 rounded-md border border-slate-200 text-slate-600 text-[11px]"
+                    />
+                    <input
+                      type="text"
+                      value={item.exclusions || ''}
+                      onChange={(e) => handleItemChange(index, 'exclusions', e.target.value)}
+                      placeholder="Exclusions (e.g. LED drivers, paint)"
+                      className="w-full px-2 py-1 rounded-md border border-slate-200 text-slate-600 text-[11px]"
+                    />
 
                     <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2 text-right">
                       <span className="text-slate-400 text-[11px]">Total:</span>

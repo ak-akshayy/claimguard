@@ -41,6 +41,8 @@ export const Navbar: React.FC = () => {
     { href: '/dashboard', label: t('dashboard'), icon: FolderKanban },
     { href: '/projects', label: t('projects'), icon: Building2 },
     { href: '/variations', label: t('variations'), icon: FileText },
+    { href: '/analytics', label: 'Analytics', icon: FileText },
+    { href: '/pricing', label: 'Pricing', icon: FileText },
     { href: '/settings', label: t('settings'), icon: Settings },
   ];
 

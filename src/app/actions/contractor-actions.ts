@@ -116,6 +116,30 @@ export async function createVariationAction(rawInput: unknown) {
   // Verify contractor owns the parent project
   await assertProjectOwnership(parsed.data.project_id);
 
+  // Free plan enforcement: max 3 variations per calendar month
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  let monthlyCount = 0;
+  if (await isAuthenticatedWithSupabase()) {
+    const supabase = await createClient();
+    const { count } = await supabase
+      .from('variations')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', monthStart.toISOString());
+    monthlyCount = count || 0;
+  } else {
+    const allVars = await dataStore.getVariations();
+    monthlyCount = allVars.filter((v) => new Date(v.created_at) >= monthStart).length;
+  }
+
+  if (monthlyCount >= 3) {
+    return {
+      success: false,
+      error:
+        'Free plan limit reached (3 variations/month). Upgrade to Contractor (₹499/mo) on /pricing for unlimited variations.',
+    };
+  }
+
   // Guardrail: Prevent duplicate variation creation from same client request
   if (parsed.data.client_request_id) {
     if (await isAuthenticatedWithSupabase()) {

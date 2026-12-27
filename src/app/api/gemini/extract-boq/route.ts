@@ -42,17 +42,36 @@ export async function POST(req: NextRequest) {
 
       if (!file) {
         return NextResponse.json(
-          { success: false, error: 'No file uploaded. Please upload a PDF quotation or BOQ.' },
+          { success: false, error: 'No file uploaded. Please upload a PDF, CSV/Excel, or image BOQ.' },
           { status: 400 }
         );
       }
 
-      // 1. Strict PDF file type check (Requirement: Accept PDF only)
-      const isPdfMime = file.type === 'application/pdf';
-      const isPdfName = file.name.toLowerCase().endsWith('.pdf');
-      if (!isPdfMime && !isPdfName) {
+      if (file.size === 0) {
         return NextResponse.json(
-          { success: false, error: 'Invalid file format. Only PDF files are supported for BOQ upload.' },
+          { success: false, error: 'The uploaded file is empty (0 bytes). Please select a valid BOQ file.' },
+          { status: 400 }
+        );
+      }
+
+      // 1. Validate supported BOQ formats: PDF, CSV/Excel, Image
+      const lowerName = file.name.toLowerCase();
+      const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
+      const isCsv = file.type === 'text/csv' || lowerName.endsWith('.csv');
+      const isExcel =
+        lowerName.endsWith('.xlsx') ||
+        lowerName.endsWith('.xls') ||
+        file.type.includes('spreadsheet') ||
+        file.type.includes('ms-excel');
+      const isImage =
+        file.type === 'image/jpeg' ||
+        file.type === 'image/png' ||
+        file.type === 'image/webp' ||
+        /\.(jpg|jpeg|png|webp)$/i.test(lowerName);
+
+      if (!isPdf && !isCsv && !isExcel && !isImage) {
+        return NextResponse.json(
+          { success: false, error: 'Unsupported format. Please upload PDF, CSV/Excel (.csv, .xlsx), or Image (.jpg, .png, .webp).' },
           { status: 400 }
         );
       }
@@ -80,11 +99,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: msg }, { status: 403 });
       }
 
-      mimeType = 'application/pdf';
+      mimeType = isPdf
+        ? 'application/pdf'
+        : isImage
+          ? file.type || 'image/jpeg'
+          : 'text/csv';
       fileName = file.name || 'quotation.pdf';
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
       base64Data = buffer.toString('base64');
+      const plainText = isCsv ? buffer.toString('utf8') : undefined;
 
       // 4. Upload to Supabase Storage if live Supabase is configured
       if (isLiveSupabaseConfigured() && projectId) {
@@ -95,18 +119,24 @@ export async function POST(req: NextRequest) {
           const { error: uploadError } = await supabase.storage
             .from('project-documents')
             .upload(storagePath, buffer, {
-              contentType: 'application/pdf',
+              contentType: mimeType,
               upsert: true,
             });
 
           if (uploadError) {
             console.warn('Supabase storage upload notice:', uploadError.message);
-            // Non-blocking: continue with AI extraction
           }
         } catch (storageErr) {
           console.warn('Storage upload non-critical error:', storageErr);
         }
       }
+
+      const items = await extractBOQFromDocument(base64Data, mimeType, plainText);
+      return NextResponse.json({
+        success: true,
+        items,
+        message: `Extracted ${items.length} BOQ line items successfully.`,
+      });
     } else {
       // JSON body with base64
       const body = await req.json();

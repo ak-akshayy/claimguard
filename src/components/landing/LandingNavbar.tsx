@@ -37,6 +37,7 @@ export const LandingNavbar: React.FC = () => {
     { href: '#problem', label: 'Problem' },
     { href: '#solution', label: 'Solution' },
     { href: '#how', label: 'How it works' },
+    { href: '/pricing', label: 'Pricing' },
     { href: '#sources', label: 'Sources' },
   ];
 

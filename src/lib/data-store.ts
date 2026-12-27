@@ -331,6 +331,18 @@ export const dataStore = {
   },
 
   async createVariation(variation: Omit<Variation, 'id' | 'created_at' | 'updated_at'>): Promise<Variation> {
+    if (isBrowser() && window.localStorage.getItem('varytrail_plan') !== 'paid') {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const allVars = await this.getVariations();
+      const monthlyCount = allVars.filter((v) => new Date(v.created_at) >= monthStart).length;
+      if (monthlyCount >= 3) {
+        throw new Error(
+          'Free plan limit reached (3 variations/month). Upgrade to Contractor (₹499/mo) on /pricing for unlimited variations.'
+        );
+      }
+    }
+
     const preScore = calculatePreWorkReadiness(variation);
     const newVar: Variation = {
       ...variation,
@@ -371,7 +383,7 @@ export const dataStore = {
     };
 
     // Recalculate readiness scores
-    updated.pre_work_readiness_score = calculatePreWorkReadiness(updated);
+    updated.pre_work_readiness_score = calculatePreWorkReadiness(updated, files);
     updated.completion_readiness_score = calculateCompletionReadiness(updated, files);
 
     if (await this.hasLiveAuthUser()) {
@@ -385,6 +397,74 @@ export const dataStore = {
       vars[idx] = updated;
       setLocalStore(`variations_${target.project_id}`, vars);
     }
+    return updated;
+  },
+
+  async reviseVariationVersion(
+    id: string,
+    updates: {
+      title: string;
+      description: string;
+      additional_quantity: number;
+      unit: string;
+      unit_rate: number;
+      total_amount: number;
+      note?: string;
+    },
+    actorName: string = 'Contractor'
+  ): Promise<Variation | null> {
+    const target = await this.getVariation(id);
+    if (!target) return null;
+
+    const prevVersion = target.current_version || 1;
+    const snapshot = {
+      version: prevVersion,
+      title: target.title,
+      description: target.description,
+      additional_quantity: target.additional_quantity,
+      unit: target.unit,
+      unit_rate: target.unit_rate,
+      total_amount: target.total_amount,
+      contractor_classification: target.contractor_classification,
+      approval_status: target.approval_status,
+      approved_at: target.client_decision_at || null,
+      updated_at: new Date().toISOString(),
+      updated_by: actorName,
+      note: updates.note || `Locked v${prevVersion} before revising to v${prevVersion + 1}`,
+    };
+
+    const nextVersion = prevVersion + 1;
+    const nextHistory = [...(target.version_history || []), snapshot];
+    const freshChain = [
+      { role: 'consultant' as const, label: 'Consultant', decision: 'pending' as const, decided_by: null, timestamp: null, comment: null, version: nextVersion },
+      { role: 'project_manager' as const, label: 'Project Manager', decision: 'pending' as const, decided_by: null, timestamp: null, comment: null, version: nextVersion },
+      { role: 'client' as const, label: 'Client', decision: 'pending' as const, decided_by: null, timestamp: null, comment: null, version: nextVersion },
+    ];
+
+    const updated = await this.updateVariation(id, {
+      ...updates,
+      current_version: nextVersion,
+      approved_version: 0,
+      approval_status: 'Pending',
+      status: 'Awaiting Approval',
+      approval_token: null,
+      approval_token_expires_at: null,
+      client_decision: null,
+      client_decision_at: null,
+      client_comment: null,
+      approval_chain: freshChain,
+      version_history: nextHistory,
+    });
+
+    await this.recordEvent(id, 'version_created', {
+      previous_version: prevVersion,
+      new_version: nextVersion,
+      updated_by: actorName,
+      old_total: target.total_amount,
+      new_total: updates.total_amount,
+      reason: updates.note || 'Scope/quantity/price edited after approval',
+    });
+
     return updated;
   },
 
