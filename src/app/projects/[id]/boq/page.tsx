@@ -202,9 +202,13 @@ export default function BOQUploadPage() {
         source: 'boq_upload',
       }));
 
-      const res = await saveScopeItemsAction(projectId, itemsToSave);
-      if (!res.success) {
-        throw new Error(res.error || 'Failed to save scope items to project.');
+      if (await dataStore.hasLiveAuthUser()) {
+        const res = await saveScopeItemsAction(projectId, itemsToSave);
+        if (!res.success) {
+          throw new Error(res.error || 'Failed to save scope items to project.');
+        }
+      } else {
+        await dataStore.saveScopeItems(projectId, itemsToSave);
       }
 
       router.push(`/projects/${projectId}`);

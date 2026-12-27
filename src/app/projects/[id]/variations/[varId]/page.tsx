@@ -122,6 +122,30 @@ export default function VariationDetailsPage() {
       setFiles(fList);
       setEvents(eList);
 
+      // Sync client decision from server demo token store if approved in a separate browser/device
+      if (v.approval_token && !v.client_decision && !(await dataStore.hasLiveAuthUser())) {
+        try {
+          const syncRes = await fetch(`/api/approval/${v.approval_token}`);
+          if (syncRes.ok) {
+            const syncData = await syncRes.json();
+            if (syncData?.variation?.client_decision) {
+              const synced = await dataStore.updateVariation(v.id, {
+                client_decision: syncData.variation.client_decision,
+                client_decision_at: syncData.variation.client_decision_at,
+                client_comment: syncData.variation.client_comment,
+                approval_status: syncData.variation.approval_status,
+                status: syncData.variation.status,
+                approved_version: syncData.variation.approved_version,
+                approval_chain: syncData.variation.approval_chain,
+              });
+              if (synced) setVariation(synced);
+            }
+          }
+        } catch {
+          // ignore sync errors
+        }
+      }
+
       // Set initial completion form values from variation
       setCompletionDate(
         v.completion_date || new Date().toISOString().split('T')[0]

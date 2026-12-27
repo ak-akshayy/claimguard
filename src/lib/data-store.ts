@@ -488,6 +488,23 @@ export const dataStore = {
       expires_at: expiresAt,
     });
 
+    if (isBrowser()) {
+      try {
+        const variation = await this.getVariation(variationId);
+        if (variation) {
+          const project = (await this.getProject(variation.project_id)) || DEMO_PROJECT;
+          const contractor = await this.getCurrentProfile();
+          await fetch(`/api/approval/${token}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ variation, project, contractor, scopeItem: null }),
+          });
+        }
+      } catch {
+        // non-blocking
+      }
+    }
+
     return { token, expiresAt };
   },
 

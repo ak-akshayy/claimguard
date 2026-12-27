@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Building2, ArrowLeft, ArrowRight, User, Phone, MapPin, AlertCircle } from 'lucide-react';
 import { createProjectAction } from '@/app/actions/contractor-actions';
+import { dataStore } from '@/lib/data-store';
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function NewProjectPage() {
     setFieldErrors({});
 
     try {
-      const res = await createProjectAction({
+      const payload = {
         project_name: projectName.trim(),
         client_name: clientName.trim(),
         client_phone: clientPhone.trim() || '',
@@ -40,19 +41,29 @@ export default function NewProjectPage() {
         contract_type: contractType,
         drawings_reference: drawingsRef.trim() || '',
         specs_reference: specsRef.trim() || '',
-        status: 'active',
-      });
+        status: 'active' as const,
+      };
 
-      if (!res.success) {
-        setError(res.error || 'Failed to create project.');
-        if (res.issues) {
-          setFieldErrors(res.issues);
+      if (await dataStore.hasLiveAuthUser()) {
+        const res = await createProjectAction(payload);
+        if (!res.success) {
+          setError(res.error || 'Failed to create project.');
+          if (res.issues) {
+            setFieldErrors(res.issues);
+          }
+          return;
         }
-        return;
-      }
-
-      if (res.project) {
-        router.push(`/projects/${res.project.id}`);
+        if (res.project) {
+          router.push(`/projects/${res.project.id}`);
+          router.refresh();
+        }
+      } else {
+        const prof = await dataStore.getCurrentProfile();
+        const created = await dataStore.createProject({
+          ...payload,
+          contractor_id: prof.id,
+        });
+        router.push(`/projects/${created.id}`);
         router.refresh();
       }
     } catch (err: unknown) {

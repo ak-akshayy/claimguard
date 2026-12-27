@@ -52,14 +52,26 @@ export default function ClientApprovalPage() {
         const result = await res.json();
 
         if (!res.ok || !result.success) {
-          // Fallback to client demo store if token was generated in local demo mode
-          const localPayload = await dataStore.getVariationByApprovalToken(token);
-          if (localPayload) {
-            setData(localPayload);
-            if (localPayload.variation?.client_decision) {
-              setSubmittedDecision(localPayload.variation.client_decision);
+          // Only check local demo variations if not found on server (avoid re-calling Supabase RPC)
+          if (typeof window !== 'undefined') {
+            const allVars = await dataStore.getVariations();
+            const matched = allVars.find(
+              (v) =>
+                v.approval_token === token &&
+                v.approval_token_expires_at &&
+                new Date(v.approval_token_expires_at) > new Date()
+            );
+            if (matched) {
+              const proj = await dataStore.getProject(matched.project_id);
+              const prof = await dataStore.getCurrentProfile();
+              if (proj) {
+                setData({ variation: matched, project: proj, contractor: prof, scopeItem: null });
+                if (matched.client_decision) {
+                  setSubmittedDecision(matched.client_decision);
+                }
+                return;
+              }
             }
-            return;
           }
           throw new Error(result.error || 'Invalid or expired approval link');
         }

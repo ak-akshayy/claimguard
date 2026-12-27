@@ -127,10 +127,20 @@ export async function assertProjectOwnership(projectId: string): Promise<Project
 
   // Local / demonstration mode
   const project = await dataStore.getProject(projectId);
-  if (!project) {
-    throw new Error('Project not found.');
+  if (project) {
+    return project;
   }
-  return project;
+  if (projectId.startsWith('proj_') || projectId.startsWith('demo-')) {
+    return {
+      id: projectId,
+      contractor_id: profile.id,
+      project_name: 'Demo Contractor Project',
+      client_name: 'Client',
+      status: 'active',
+      created_at: new Date().toISOString(),
+    };
+  }
+  throw new Error('Project not found.');
 }
 
 /**

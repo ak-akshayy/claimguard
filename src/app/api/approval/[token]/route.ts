@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { dataStore } from '@/lib/data-store';
+import { demoTokenStore } from '@/lib/demo-token-store';
 import { ClientDecision } from '@/types/database';
 import { clientDecisionSchema } from '@/lib/validations';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ success: false, error: 'Approval token is required.' }, { status: 400 });
     }
 
-    const data = await dataStore.getVariationByApprovalToken(token);
+    const data = (await dataStore.getVariationByApprovalToken(token)) || demoTokenStore.get(token);
 
     if (!data) {
       return NextResponse.json(
@@ -82,7 +83,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     const { decision, comment } = validationResult.data;
-    const result = await dataStore.submitClientDecision(token, decision as ClientDecision, comment || '');
+    let result = await dataStore.submitClientDecision(token, decision as ClientDecision, comment || '');
+
+    if (!result.success) {
+      const demoUpdated = demoTokenStore.decide(token, decision as ClientDecision, comment || '');
+      if (demoUpdated) {
+        result = { success: true };
+      }
+    }
 
     if (!result.success) {
       return NextResponse.json({ success: false, error: result.error }, { status: 400 });
@@ -96,5 +104,27 @@ export async function POST(req: NextRequest, context: RouteContext) {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Error processing decision';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}
+
+export async function PUT(req: NextRequest, context: RouteContext) {
+  try {
+    const { token } = await context.params;
+    if (!token || !token.startsWith('cg_')) {
+      return NextResponse.json({ success: false, error: 'Invalid demo token' }, { status: 400 });
+    }
+    const body = await req.json();
+    if (!body?.variation || !body?.project) {
+      return NextResponse.json({ success: false, error: 'Missing payload' }, { status: 400 });
+    }
+    demoTokenStore.set(token, {
+      variation: body.variation,
+      project: body.project,
+      contractor: body.contractor,
+      scopeItem: body.scopeItem || null,
+    });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ success: false, error: 'Failed to register demo token' }, { status: 500 });
   }
 }

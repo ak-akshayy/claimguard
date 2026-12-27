@@ -55,20 +55,25 @@ export default function NewClientRequestPage() {
     setError(null);
 
     try {
-      const res = await createClientRequestAction({
-        project_id: projectId,
-        request_text: requestText.trim(),
-        request_date: requestDate ? new Date(requestDate).toISOString() : new Date().toISOString(),
-        status: 'new',
-      });
+      if (await dataStore.hasLiveAuthUser()) {
+        const res = await createClientRequestAction({
+          project_id: projectId,
+          request_text: requestText.trim(),
+          request_date: requestDate ? new Date(requestDate).toISOString() : new Date().toISOString(),
+          status: 'new',
+        });
 
-      if (!res.success || !res.request) {
-        throw new Error(res.error || 'Failed to record client request.');
+        if (!res.success || !res.request) {
+          throw new Error(res.error || 'Failed to record client request.');
+        }
+
+        router.push(`/requests/${res.request.id}`);
+        router.refresh();
+      } else {
+        const createdReq = await dataStore.createClientRequest(projectId, requestText.trim());
+        router.push(`/requests/${createdReq.id}`);
+        router.refresh();
       }
-
-      // Requirement: Redirect to scope comparison result page: /requests/[requestId]
-      router.push(`/requests/${res.request.id}`);
-      router.refresh();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to record client request.';
       setError(msg);
