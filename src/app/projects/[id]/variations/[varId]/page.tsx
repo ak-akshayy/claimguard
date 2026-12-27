@@ -518,7 +518,7 @@ export default function VariationDetailsPage() {
   ];
 
   return (
-    <div className="space-y-6 pb-20 max-w-5xl mx-auto px-4">
+    <div className="space-y-6 pb-8 w-full">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs text-slate-500">
         <Link href="/projects" className="hover:text-slate-900">

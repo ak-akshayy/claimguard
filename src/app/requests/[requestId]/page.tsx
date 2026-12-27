@@ -204,7 +204,7 @@ export default function RequestDetailsAndComparePage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-16 px-4">
+    <div className="w-full space-y-6 pb-8">
       {/* Breadcrumb / Back button */}
       <Link
         href={`/projects/${project.id}`}

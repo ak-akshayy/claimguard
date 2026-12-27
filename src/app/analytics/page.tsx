@@ -97,7 +97,7 @@ export default function PilotAnalyticsPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-16">
+    <div className="w-full space-y-6 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/dashboard"

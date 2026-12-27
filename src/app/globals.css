@@ -12,6 +12,7 @@ body {
   color: rgb(var(--foreground-rgb));
   background: #f8fafc;
   min-height: 100vh;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
