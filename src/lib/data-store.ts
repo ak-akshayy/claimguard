@@ -510,14 +510,28 @@ export const dataStore = {
     }
 
     const allVars = await this.getVariations();
-    const variation = allVars.find(
+    let variation = allVars.find(
       (v) =>
         v.approval_token === token &&
         v.approval_token_expires_at &&
         new Date(v.approval_token_expires_at) > new Date()
     );
 
-    if (!variation) return null;
+    if (!variation) {
+      variation = DEMO_VARIATIONS.find(
+        (v) =>
+          v.approval_token === token &&
+          v.approval_token_expires_at &&
+          new Date(v.approval_token_expires_at) > new Date()
+      );
+      if (variation) {
+        const scopeItem = variation.scope_item_id
+          ? DEMO_SCOPE_ITEMS.find((s) => s.id === variation!.scope_item_id) || null
+          : null;
+        return { variation, project: DEMO_PROJECT, contractor: DEMO_CONTRACTOR, scopeItem };
+      }
+      return null;
+    }
 
     const project = (await this.getProject(variation.project_id)) || DEMO_PROJECT;
     const contractor = await this.getCurrentProfile();
@@ -541,8 +555,9 @@ export const dataStore = {
         decision,
         comment,
       });
-      if (error) return { success: false, error: error.message };
-      return data;
+      if (!error && data && (data as { success?: boolean }).success) {
+        return data as { success: boolean; error?: string };
+      }
     }
 
     const payload = await this.getVariationByApprovalToken(token);

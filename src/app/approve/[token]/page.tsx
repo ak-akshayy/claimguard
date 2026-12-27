@@ -19,6 +19,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Variation, Project, ScopeItem, ClientDecision } from '@/types/database';
 import { formatINR, formatIndianDateTime } from '@/lib/formatters';
+import { dataStore } from '@/lib/data-store';
 
 interface ApprovalPayload {
   variation: Variation;
@@ -51,6 +52,15 @@ export default function ClientApprovalPage() {
         const result = await res.json();
 
         if (!res.ok || !result.success) {
+          // Fallback to client demo store if token was generated in local demo mode
+          const localPayload = await dataStore.getVariationByApprovalToken(token);
+          if (localPayload) {
+            setData(localPayload);
+            if (localPayload.variation?.client_decision) {
+              setSubmittedDecision(localPayload.variation.client_decision);
+            }
+            return;
+          }
           throw new Error(result.error || 'Invalid or expired approval link');
         }
 
@@ -90,7 +100,14 @@ export default function ClientApprovalPage() {
 
       const result = await res.json();
       if (!res.ok || !result.success) {
-        throw new Error(result.error || 'Could not record decision');
+        const localRes = await dataStore.submitClientDecision(
+          token,
+          decision,
+          clientComment.trim()
+        );
+        if (!localRes.success) {
+          throw new Error(localRes.error || result.error || 'Could not record decision');
+        }
       }
 
       setSubmittedDecision(decision);
