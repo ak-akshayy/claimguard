@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-export type AppLanguage = 'en' | 'ar';
+export type AppLanguage = 'en' | 'hinglish' | 'ar';
 
 const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   en: {
@@ -27,6 +27,29 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     needs_action: 'Needs Action',
     recent_variations: 'Recent Variations',
     welcome: 'Welcome',
+  },
+  hinglish: {
+    dashboard: 'Dashboard',
+    projects: 'Projects / Sites',
+    variations: 'Extra Kaam',
+    new_project: 'Naya Project',
+    notices_due_soon: 'Notice Deadline Paas Hai',
+    pending_approvals: 'Approval Baaki',
+    approved_claims: 'Approved Kaam',
+    unbilled_at_risk: 'Bill Baaki / Risk',
+    reload_demo: 'Demo Data Load Karo',
+    logout: 'Logout',
+    sign_in: 'Login Karo',
+    settings: 'Settings',
+    language: 'Bhasha',
+    written_instruction: 'Likhit Instruction',
+    contract_type: 'Contract Type',
+    lump_sum: 'Lump Sum (Fixed)',
+    remeasurable: 'BOQ Rates (Naap ke hisaab)',
+    ai_disclaimer: 'AI ka sujhav, faisla aapka',
+    needs_action: 'Dhyan Dein',
+    recent_variations: 'Haal ke Variations',
+    welcome: 'Namaste',
   },
   ar: {
     dashboard: 'لوحة التحكم',
@@ -73,7 +96,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('varytrail_lang');
-      if (saved === 'ar' || saved === 'en') {
+      if (saved === 'ar' || saved === 'en' || saved === 'hinglish') {
         setLangState(saved);
       }
     } catch {
@@ -84,7 +107,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-      document.documentElement.lang = lang;
+      document.documentElement.lang = lang === 'hinglish' ? 'hi-Latn' : lang;
     }
   }, [lang]);
 
