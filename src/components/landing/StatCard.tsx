@@ -18,6 +18,9 @@ export const StatCard: React.FC<StatCardProps> = ({ stat }) => {
         <p className="text-sm text-slate-200 leading-relaxed">
           {stat.description}
         </p>
+        <p className="text-[11px] text-slate-400 italic">
+          {stat.populationLimit}
+        </p>
       </div>
 
       <div className="pt-3 border-t border-white/10">

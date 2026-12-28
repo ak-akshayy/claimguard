@@ -24,13 +24,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'VaryTrail - Turn every change into approved income',
+  title: "VaryTrail - Extra work shouldn't become unpaid work",
   description:
-    'AI-powered scope-change and revenue-protection platform for small Indian construction and renovation contractors. Turn verbal or WhatsApp extra work into priced, client-approved, evidence-backed claims.',
+    'AI-powered scope-change intelligence and payment-evidence platform for Indian renovation and construction contractors. Record every change, compare against your agreement, price it, and get approval before you build.',
   openGraph: {
-    title: 'VaryTrail - Turn every change into approved income',
+    title: "VaryTrail - Extra work shouldn't become unpaid work",
     description:
-      'Verbal ya WhatsApp pe aaye extra kaam ko priced, client-approved aur evidence-backed claim banao.',
+      'Record every change. Compare it with the original agreement. Know its cost. Get approval before you build.',
     type: 'website',
     locale: 'en_IN',
     siteName: 'VaryTrail',

@@ -23,7 +23,7 @@ export const LandingFooter: React.FC = () => {
             </span>
           </Link>
           <p className="text-xs text-slate-300">
-            Turn every change into approved income.
+            Extra work shouldn&apos;t become unpaid work.
           </p>
         </div>
 

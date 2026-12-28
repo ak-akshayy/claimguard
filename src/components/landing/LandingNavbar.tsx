@@ -35,10 +35,10 @@ export const LandingNavbar: React.FC = () => {
 
   const navItems = [
     { href: '#problem', label: 'Problem' },
-    { href: '#solution', label: 'Solution' },
-    { href: '#how', label: 'How it works' },
+    { href: '#solution', label: 'Capabilities' },
+    { href: '#how', label: 'Workflow' },
+    { href: '#research', label: 'Research' },
     { href: '/pricing', label: 'Pricing' },
-    { href: '#sources', label: 'Sources' },
   ];
 
   return (

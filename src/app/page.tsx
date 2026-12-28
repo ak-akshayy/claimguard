@@ -3,19 +3,19 @@ import dynamic from 'next/dynamic';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
 import { PrototypeBanner } from '@/components/landing/PrototypeBanner';
 import { Hero } from '@/components/landing/Hero';
+import { MoneyFlow } from '@/components/landing/MoneyFlow';
 
-// Lazy-load below-the-fold sections for fast initial Lighthouse performance
-const ProblemSection = dynamic(
-  () => import('@/components/landing/ProblemSection').then((m) => m.ProblemSection)
-);
-const MoneyFlow = dynamic(
-  () => import('@/components/landing/MoneyFlow').then((m) => m.MoneyFlow)
+const ProductComparisonPreview = dynamic(
+  () => import('@/components/landing/ProductComparisonPreview').then((m) => m.ProductComparisonPreview)
 );
 const SolutionCards = dynamic(
   () => import('@/components/landing/SolutionCards').then((m) => m.SolutionCards)
 );
 const HowItWorks = dynamic(
   () => import('@/components/landing/HowItWorks').then((m) => m.HowItWorks)
+);
+const ProblemSection = dynamic(
+  () => import('@/components/landing/ProblemSection').then((m) => m.ProblemSection)
 );
 const PrototypeNotice = dynamic(
   () => import('@/components/landing/PrototypeNotice').then((m) => m.PrototypeNotice)
@@ -33,37 +33,17 @@ const LandingFooter = dynamic(
 export default function LandingPage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      {/* A. Navbar */}
       <LandingNavbar />
-
-      {/* B. Top prototype banner */}
       <PrototypeBanner />
-
-      {/* C. Hero */}
       <Hero />
-
-      {/* D. The Problem */}
-      <ProblemSection />
-
-      {/* E. "Where the money goes" example flow */}
       <MoneyFlow />
-
-      {/* F. Solution cards */}
+      <ProductComparisonPreview />
       <SolutionCards />
-
-      {/* G. How it works */}
       <HowItWorks />
-
-      {/* H. Prototype notice card */}
+      <ProblemSection />
       <PrototypeNotice />
-
-      {/* I. Final CTA */}
       <FinalCTA />
-
-      {/* J. Sources section */}
       <SourcesList />
-
-      {/* K. Footer */}
       <LandingFooter />
     </div>
   );
