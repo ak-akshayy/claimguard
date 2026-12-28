@@ -203,6 +203,8 @@ test.describe('VaryTrail Live QA Suite', () => {
     await expect(page.getByText(/Exact extended sq\. ft\. is missing/i)).toBeVisible();
     await page.getByRole('button', { name: /05 Completion/i }).click();
     await expect(page.getByText(/Evidence-to-Claim PDF Pack/i)).toBeVisible();
+    await expect(page.getByText(/Not every new request is extra work\. VaryTrail checks first\./i)).toBeVisible();
+    await expect(page.getByText(/Your tools store information\. VaryTrail connects it\./i)).toBeVisible();
     await page.goto('/pricing');
     await expect(page.getByText('₹0')).toBeVisible();
     await expect(page.getByText('₹499')).toBeVisible();

@@ -8,8 +8,8 @@ import { MoneyFlow } from '@/components/landing/MoneyFlow';
 const ProductComparisonPreview = dynamic(
   () => import('@/components/landing/ProductComparisonPreview').then((m) => m.ProductComparisonPreview)
 );
-const SolutionCards = dynamic(
-  () => import('@/components/landing/SolutionCards').then((m) => m.SolutionCards)
+const InnovationSection = dynamic(
+  () => import('@/components/landing/InnovationSection').then((m) => m.InnovationSection)
 );
 const HowItWorks = dynamic(
   () => import('@/components/landing/HowItWorks').then((m) => m.HowItWorks)
@@ -39,7 +39,7 @@ export default function LandingPage() {
       <MoneyFlow />
       <HowItWorks />
       <ProductComparisonPreview />
-      <SolutionCards />
+      <InnovationSection />
       <ProblemSection />
       <PrototypeNotice />
       <FinalCTA />
