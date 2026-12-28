@@ -24,13 +24,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "VaryTrail - Extra work shouldn't become unpaid work",
+  title: "VaryTrail - Extra work? Know what's actually extra before you build.",
   description:
-    'AI-powered scope-change intelligence and payment-evidence platform for Indian renovation and construction contractors. Record every change, compare against your agreement, price it, and get approval before you build.',
+    'VaryTrail connects every construction change to the original agreement, its financial impact and its approval record. AI-assisted analysis. Human-confirmed decisions.',
   openGraph: {
-    title: "VaryTrail - Extra work shouldn't become unpaid work",
+    title: "VaryTrail - Extra work? Know what's actually extra before you build.",
     description:
-      'Record every change. Compare it with the original agreement. Know its cost. Get approval before you build.',
+      'VaryTrail connects every change to the original agreement, its financial impact and its approval record.',
     type: 'website',
     locale: 'en_IN',
     siteName: 'VaryTrail',
