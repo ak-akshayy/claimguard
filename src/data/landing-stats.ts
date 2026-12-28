@@ -32,8 +32,8 @@ export const LANDING_SOURCES: SourceReference[] = [
   {
     id: 'source-iei-2021',
     name: 'Journal of The Institution of Engineers (India): Series A (2021)',
-    title: 'Identification and Assessment of Factors Causing Conflicts in Indian Building Projects',
-    url: 'https://link.springer.com/article/10.1007/s40030-021-00547-8',
+    title: 'Assessment of Critical Causes of Conflicts for Building Construction Projects in India Using Fuzzy Analytical Network Process',
+    url: 'https://doi.org/10.1007/s40030-021-00551-y',
     scopeNote: 'Indian building projects (2021)',
   },
 ];

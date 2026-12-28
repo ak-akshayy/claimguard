@@ -81,7 +81,7 @@ export const FinalCTA: React.FC = () => {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/15 disabled:opacity-60 text-white border border-white/20 font-semibold text-sm sm:text-base px-6 py-3.5 rounded-xl transition-colors"
               >
                 <Sparkles className="w-4 h-4 text-brand-400" aria-hidden="true" />
-                {projectLoading ? 'Loading Demo Project...' : 'Load Sample Project'}
+                {projectLoading ? 'Loading Demo Project...' : 'Load Sample Project (Dubai Villa)'}
               </button>
 
               <a
