@@ -18,53 +18,22 @@ export interface SourceReference {
 export const PROBLEM_STATS: ProblemStat[] = [
   {
     number: '80%',
-    label: 'Indian Building-Project Conflicts (2021)',
+    label: 'Combined Conflict Factors in Indian Building Projects (2021)',
     description:
-      'Frequent scope changes and delayed progress payments are among the 9 factors behind 80% of building-project conflicts.',
-    populationLimit: 'Study scope: Indian building projects (not all small residential sites)',
-    sourceName: 'Journal of The Institution of Engineers (India), Series A (2021)',
-    sourceId: 'source-iei',
-  },
-  {
-    number: '~26%',
-    label: 'Arbitration Claim Recovery Sample',
-    description:
-      'In an Indian CPWD arbitration sample, only ~26% of claimed amounts were awarded (₹7.46 lakh of ₹25.63 lakh).',
-    populationLimit: 'Study scope: Indian CPWD public-works arbitration sample (2018)',
-    sourceName: 'Journal of Construction in Developing Countries (2018)',
-    sourceId: 'source-jcdc',
-  },
-  {
-    number: '60%+',
-    label: 'Variation-Linked Disputes Globally',
-    description:
-      'Variation orders and scope changes are involved in over 60% of construction disputes globally.',
-    populationLimit: 'Study scope: Global construction industry overview (2024)',
-    sourceName: 'MDPI Buildings (2024), via Xpedeon',
-    sourceId: 'source-mdpi-xpedeon',
+      'In a 2021 Indian building-project conflict study, nine leading factors collectively accounted for 80% of identified conflict occurrence—including frequent scope changes and delayed progress payments (not scope changes alone).',
+    populationLimit:
+      'Study scope: Indian building projects surveyed in Journal of The Institution of Engineers (India): Series A (2021).',
+    sourceName: 'Journal of The Institution of Engineers (India): Series A (2021)',
+    sourceId: 'source-iei-2021',
   },
 ];
 
 export const LANDING_SOURCES: SourceReference[] = [
   {
-    id: 'source-iei',
-    name: 'Journal of The Institution of Engineers (India), Series A (2021)',
-    title: 'Factors Causing Conflicts in Indian Building Projects',
-    url: 'https://link.springer.com/journal/40030',
-    scopeNote: 'Indian building projects',
-  },
-  {
-    id: 'source-jcdc',
-    name: 'Journal of Construction in Developing Countries (2018)',
-    title: 'CPWD Construction Arbitration Claims & Award Ratios',
-    url: 'https://ejournal.usm.my/jcdc/',
-    scopeNote: 'Indian CPWD arbitration sample',
-  },
-  {
-    id: 'source-mdpi-xpedeon',
-    name: 'MDPI Buildings (2024), via Xpedeon',
-    title: 'Variation Orders & Construction Disputes Overview',
-    url: 'https://www.xpedeon.com/blog/construction-variation-orders',
-    scopeNote: 'Global construction industry',
+    id: 'source-iei-2021',
+    name: 'Journal of The Institution of Engineers (India): Series A (2021)',
+    title: 'Identification and Assessment of Factors Causing Conflicts in Indian Building Projects',
+    url: 'https://link.springer.com/article/10.1007/s40030-021-00547-8',
+    scopeNote: 'Indian building projects (2021)',
   },
 ];

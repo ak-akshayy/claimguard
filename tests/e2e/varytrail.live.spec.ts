@@ -205,6 +205,11 @@ test.describe('VaryTrail Live QA Suite', () => {
     await expect(page.getByText(/Evidence-to-Claim PDF Pack/i)).toBeVisible();
     await expect(page.getByText(/Not every new request is extra work\. VaryTrail checks first\./i)).toBeVisible();
     await expect(page.getByText(/Your tools store information\. VaryTrail connects it\./i)).toBeVisible();
+    await expect(page.getByText(/Built for contractors managing changing project requirements\./i)).toBeVisible();
+    await expect(page.getByText(/A focused SaaS model for independent contractors\./i)).toBeVisible();
+    await expect(page.getByText(/Built around real construction workflows\./i)).toBeVisible();
+    await expect(page.getByText(/IIT Roorkee E-Summit'27 IDEASTORM Round 1 selection/i)).toBeVisible();
+    await expect(page.getByText(/What does VaryTrail do\?/i)).toBeVisible();
     await page.goto('/pricing');
     await expect(page.getByText('₹0')).toBeVisible();
     await expect(page.getByText('₹499')).toBeVisible();
