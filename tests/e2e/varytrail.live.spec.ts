@@ -190,10 +190,19 @@ test.describe('VaryTrail Live QA Suite', () => {
   test('TEST 2 & 3: Edge Cases, Product Shell & Security (Desktop 1280x800)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    console.log('STEP E1: Check Landing, Pricing (Rs 0/499/1499/3999), and zero ClaimGuard text');
+    console.log('STEP E1: Check Landing, 5-step workflow, interactive demo, Pricing, and zero ClaimGuard text');
     await page.goto('/');
     const landingText = await page.locator('body').innerText();
     expect(landingText).not.toMatch(/\bClaimGuard\b/);
+    await expect(page.getByText(/From an informal request to a documented variation\./i)).toBeVisible();
+    await expect(page.getByText(/Instruction ≠ Client Approval/i)).toBeVisible();
+    await page.getByRole('button', { name: /01 Agreement/i }).click();
+    await expect(page.getByText(/1,200 sq\. ft\. wall painting/i)).toBeVisible();
+    await page.getByRole('button', { name: /03 Compare & Price/i }).click();
+    await page.getByRole('button', { name: /Item B: Extend False Ceiling/i }).click();
+    await expect(page.getByText(/Exact extended sq\. ft\. is missing/i)).toBeVisible();
+    await page.getByRole('button', { name: /05 Completion/i }).click();
+    await expect(page.getByText(/Evidence-to-Claim PDF Pack/i)).toBeVisible();
     await page.goto('/pricing');
     await expect(page.getByText('₹0')).toBeVisible();
     await expect(page.getByText('₹499')).toBeVisible();

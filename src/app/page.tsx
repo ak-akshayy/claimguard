@@ -37,9 +37,9 @@ export default function LandingPage() {
       <PrototypeBanner />
       <Hero />
       <MoneyFlow />
+      <HowItWorks />
       <ProductComparisonPreview />
       <SolutionCards />
-      <HowItWorks />
       <ProblemSection />
       <PrototypeNotice />
       <FinalCTA />
