@@ -42,7 +42,7 @@ export const LandingNavbar: React.FC = () => {
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-navy-900/95 backdrop-blur-md border-b border-white/10">
+    <header className="sticky top-0 z-50 bg-[#12141A]/95 backdrop-blur-md border-b border-white/10">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         {/* Brand */}
         <Link
@@ -103,7 +103,7 @@ export const LandingNavbar: React.FC = () => {
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={mobileOpen}
-          className="md:hidden p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
         </button>
@@ -111,13 +111,13 @@ export const LandingNavbar: React.FC = () => {
 
       {/* Mobile Dropdown */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-white/10 bg-navy-900 px-4 py-3 space-y-1">
+        <div className="md:hidden border-t border-white/10 bg-[#12141A] px-4 py-3 space-y-1">
           {navItems.map((item) => (
             <a
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-200 hover:text-white hover:bg-white/5"
+              className="flex items-center min-h-[44px] px-3 rounded-lg text-sm font-medium text-slate-200 hover:text-white hover:bg-white/5"
             >
               {item.label}
             </a>

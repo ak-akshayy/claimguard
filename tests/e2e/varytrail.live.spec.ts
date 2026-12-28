@@ -192,6 +192,9 @@ test.describe('VaryTrail Live QA Suite', () => {
 
     console.log('STEP E1: Check Landing, 5-step workflow, interactive demo, Pricing, and zero ClaimGuard text');
     await page.goto('/');
+    const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(desktopOverflow).toBe(false);
+    await snap(page, 'landing-desktop');
     const landingText = await page.locator('body').innerText();
     expect(landingText).not.toMatch(/\bClaimGuard\b/);
     await expect(page.getByText(/From an informal request to a documented variation\./i)).toBeVisible();
@@ -210,6 +213,11 @@ test.describe('VaryTrail Live QA Suite', () => {
     await expect(page.getByText(/Built around real construction workflows\./i)).toBeVisible();
     await expect(page.getByText(/IIT Roorkee E-Summit'27 IDEASTORM Round 1 selection/i)).toBeVisible();
     await expect(page.getByText(/What does VaryTrail do\?/i)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(mobileOverflow).toBe(false);
+    await snap(page, 'landing-mobile');
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/pricing');
     await expect(page.getByText('₹0')).toBeVisible();
     await expect(page.getByText('₹499')).toBeVisible();

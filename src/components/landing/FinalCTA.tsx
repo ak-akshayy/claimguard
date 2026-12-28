@@ -52,7 +52,7 @@ export const FinalCTA: React.FC = () => {
   };
 
   return (
-    <section className="bg-navy-900 text-white py-16 sm:py-20 border-b border-white/10">
+    <section className="bg-[#12141A] text-white py-16 sm:py-20 border-b border-white/10">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
         <Reveal>
           <div className="space-y-5">

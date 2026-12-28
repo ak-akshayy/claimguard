@@ -93,6 +93,7 @@ const PILLARS = [
 export const InnovationSection: React.FC = () => {
   const [activeClass, setActiveClass] = useState<ClassKey>('B');
   const [contractMode, setContractMode] = useState<'lump_sum' | 'remeasurable'>('lump_sum');
+  const [readinessTab, setReadinessTab] = useState<'pre' | 'comp'>('pre');
 
   const selectedClass =
     AI_CLASSIFICATIONS.find((c) => c.key === activeClass) || AI_CLASSIFICATIONS[1];
@@ -280,38 +281,81 @@ export const InnovationSection: React.FC = () => {
         {/* 5. Two-Stage Readiness + 6. Approval Lock */}
         <Reveal delayMs={90}>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Two-Stage Readiness */}
+            {/* Two-Stage Readiness (Interactive Tabs) */}
             <div className="lg:col-span-7 rounded-2xl bg-white border border-slate-200 p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display text-base font-bold text-[#12141A]">
-                  Two-Stage Readiness Scoring (100 pts each)
+                  Two-Stage Readiness Scoring (100 pts)
                 </h3>
-                <span className="text-[10px] font-semibold text-slate-500">Documentation only</span>
+                <div className="inline-flex rounded-xl bg-[#FAF8F5] border border-slate-200 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setReadinessTab('pre')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
+                      readinessTab === 'pre'
+                        ? 'bg-[#12141A] text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Pre-Work
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReadinessTab('comp')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
+                      readinessTab === 'comp'
+                        ? 'bg-[#12141A] text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Completion
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-slate-200 space-y-2">
-                  <strong className="text-slate-900 block">1. Pre-Work Approval Readiness</strong>
-                  <ul className="space-y-1 text-slate-600">
-                    <li>• BOQ comparison done: <strong>20</strong></li>
-                    <li>• Scope &amp; quantity defined: <strong>20</strong></li>
-                    <li>• Proposed price recorded: <strong>20</strong></li>
-                    <li>• Before-work evidence: <strong>10</strong></li>
-                    <li>• Client approval recorded: <strong>30</strong></li>
-                  </ul>
+              {readinessTab === 'pre' ? (
+                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-slate-200 space-y-2 text-xs">
+                  <strong className="text-slate-900 block">1. Pre-Work Approval Readiness (100 pts)</strong>
+                  <p className="text-slate-600">
+                    Measures completeness of proposed scope, price, supporting records and client approval before work starts.
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+                    {[
+                      ['BOQ Check', '20'],
+                      ['Scope & Qty', '20'],
+                      ['Price', '20'],
+                      ['Before Photo', '10'],
+                      ['Approval', '30'],
+                    ].map(([label, pts]) => (
+                      <div key={label} className="bg-white rounded-lg border border-slate-200 p-2 text-center">
+                        <span className="text-[10px] text-slate-500 block">{label}</span>
+                        <strong className="text-sm text-[#12141A]">{pts}</strong>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-
-                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-slate-200 space-y-2">
-                  <strong className="text-slate-900 block">2. Completion Evidence Readiness</strong>
-                  <ul className="space-y-1 text-slate-600">
-                    <li>• Approved version available: <strong>25</strong></li>
-                    <li>• Completion photos uploaded: <strong>25</strong></li>
-                    <li>• Completion date recorded: <strong>15</strong></li>
-                    <li>• Contractor confirms work: <strong>15</strong></li>
-                    <li>• Final qty &amp; amount recorded: <strong>20</strong></li>
-                  </ul>
+              ) : (
+                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-slate-200 space-y-2 text-xs">
+                  <strong className="text-slate-900 block">2. Completion Evidence Readiness (100 pts)</strong>
+                  <p className="text-slate-600">
+                    Measures completeness of approved version, final quantity, photographs and completion record after work finishes.
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+                    {[
+                      ['Approved vN', '25'],
+                      ['After Photos', '25'],
+                      ['Comp. Date', '15'],
+                      ['Confirmed', '15'],
+                      ['Final Amt', '20'],
+                    ].map(([label, pts]) => (
+                      <div key={label} className="bg-white rounded-lg border border-slate-200 p-2 text-center">
+                        <span className="text-[10px] text-slate-500 block">{label}</span>
+                        <strong className="text-sm text-[#12141A]">{pts}</strong>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <p className="text-[11px] text-slate-500 leading-relaxed">
                 Readiness scores measure documentation completeness only. They do not guarantee payment or legal enforceability.

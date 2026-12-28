@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 export const LandingFooter: React.FC = () => {
   return (
-    <footer className="bg-navy-950 text-slate-400 py-10">
+    <footer className="bg-[#0B0D12] text-slate-400 py-10">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div className="space-y-2">
           <Link
