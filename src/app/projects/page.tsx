@@ -2,18 +2,33 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Building2, Plus, ArrowRight, MapPin, User, Calendar, FolderKanban, Sparkles } from 'lucide-react';
+import Image from 'next/image';
+import {
+  Building2,
+  Plus,
+  ArrowRight,
+  MapPin,
+  User,
+  Calendar,
+  FolderKanban,
+  Sparkles,
+  Search,
+} from 'lucide-react';
 import { dataStore } from '@/lib/data-store';
 import { Project } from '@/types/database';
 import { formatINR, formatIndianDateTime } from '@/lib/formatters';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useAuth } from '@/context/AuthContext';
 
+type ContractFilter = 'all' | 'lump_sum' | 'remeasurable';
+
 export default function ProjectsPage() {
   const { quickDemoLogin } = useAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [filter, setFilter] = useState<ContractFilter>('all');
+  const [query, setQuery] = useState('');
 
   const loadProjects = async () => {
     const list = await dataStore.getProjects();
@@ -38,32 +53,48 @@ export default function ProjectsPage() {
     }
   };
 
+  const filtered = projects.filter((p) => {
+    if (filter !== 'all' && p.contract_type !== filter) return false;
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      return (
+        p.project_name.toLowerCase().includes(q) ||
+        p.client_name.toLowerCase().includes(q) ||
+        (p.site_address || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-6 pb-12">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Building2 className="w-6 h-6 text-brand-600" />
-            Contractor Projects
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-2xl bg-[#FFF3E8] border border-[#FFD8B8] flex items-center justify-center shrink-0">
+              <Building2 className="w-5 h-5 text-brand-600" />
+            </span>
+            Your Projects
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            All active residential renovation &amp; commercial construction sites
+            Manage original BOQ agreements, site changes, and client approvals.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleLoadDemo}
             disabled={demoLoading}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-brand-500 hover:from-amber-600 hover:to-brand-600 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-xs transition-all"
+            className="inline-flex items-center gap-1.5 bg-white hover:bg-[#FAF7F2] text-slate-700 border border-[#EFEAE2] font-semibold text-xs px-4 py-2.5 rounded-full shadow-2xs transition-colors"
           >
-            <Sparkles className="w-4 h-4" />
+            <Sparkles className="w-3.5 h-3.5 text-brand-500" />
             {demoLoading ? 'Loading Demo...' : 'Load Demo Project'}
           </button>
           <Link
             href="/projects/new"
-            className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs px-4 py-2.5 rounded-full transition-colors shadow-xs"
           >
             <Plus className="w-4 h-4" />
             Create Project
@@ -71,91 +102,153 @@ export default function ProjectsPage() {
         </div>
       </div>
 
+      {/* Interactive Search & Filter Bar */}
+      {projects.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#EFEAE2] shadow-2xs self-start">
+            {(
+              [
+                { id: 'all', label: `All (${projects.length})` },
+                { id: 'lump_sum', label: 'Lump Sum' },
+                { id: 'remeasurable', label: 'Remeasurable BOQ' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  filter === item.id
+                    ? 'bg-[#FFF3E8] text-[#EA580C]'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search project or client..."
+              className="w-full pl-9 pr-3 py-2 rounded-full bg-white border border-[#EFEAE2] text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+        </div>
+      )}
+
       {loading ? (
-        <div className="py-20 text-center">
-          <div className="w-8 h-8 border-3 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+        <div className="bg-white rounded-3xl border border-[#EFEAE2] py-16 text-center">
+          <div className="w-7 h-7 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
           <p className="text-xs text-slate-500">Loading your projects...</p>
         </div>
-      ) : projects.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center max-w-md mx-auto">
-          <div className="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center mx-auto mb-4">
-            <FolderKanban className="w-7 h-7 text-slate-400" />
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-[#EFEAE2] p-8 sm:p-12 text-center max-w-md mx-auto shadow-2xs">
+          <div className="w-14 h-14 rounded-2xl bg-[#FFF3E8] border border-[#FFD8B8] flex items-center justify-center mx-auto mb-4">
+            <FolderKanban className="w-7 h-7 text-brand-600" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">No projects yet</h3>
+          <h3 className="text-base font-bold text-slate-900">
+            {projects.length === 0 ? 'No projects yet' : 'No matching projects'}
+          </h3>
           <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            You don&apos;t have any active construction or renovation projects. Create your first project to upload an original quotation BOQ and log variation claims.
+            {projects.length === 0
+              ? 'Create your first project to upload an original quotation BOQ and log variation claims.'
+              : 'Try clearing your search or switching the contract filter.'}
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleLoadDemo}
-              disabled={demoLoading}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 to-brand-500 hover:from-amber-600 hover:to-brand-600 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xs transition-colors"
-            >
-              <Sparkles className="w-4 h-4" />
-              {demoLoading ? 'Loading Demo...' : 'Load Demo Project'}
-            </button>
-            <Link
-              href="/projects/new"
-              className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xs transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Create Project
-            </Link>
-          </div>
+          {projects.length === 0 && (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleLoadDemo}
+                disabled={demoLoading}
+                className="inline-flex items-center gap-1.5 bg-[#FAF7F2] hover:bg-[#FFF3E8] text-slate-700 border border-[#EFEAE2] font-bold text-xs px-4 py-2.5 rounded-full transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-brand-500" />
+                {demoLoading ? 'Loading Demo...' : 'Load Demo Project'}
+              </button>
+              <Link
+                href="/projects/new"
+                className="inline-flex items-center gap-1.5 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs px-4 py-2.5 rounded-full shadow-xs transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Create Project
+              </Link>
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {projects.map((p) => (
+          {filtered.map((p) => (
             <div
               key={p.id}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-brand-500/60 hover:shadow-md transition-all flex flex-col justify-between"
+              className="bg-white rounded-3xl border border-[#EFEAE2] overflow-hidden shadow-2xs hover:border-brand-300 hover:shadow-md transition-all flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <h2 className="font-bold text-slate-900 text-base leading-snug">{p.project_name}</h2>
-                  <StatusBadge status={p.status} size="sm" />
-                </div>
-
-                <div className="space-y-1.5 text-xs text-slate-600 mb-4">
-                  <p className="flex items-center gap-2">
-                    <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span className="font-medium text-slate-800">{p.client_name}</span>
-                    {p.client_phone && <span className="text-slate-400">({p.client_phone})</span>}
-                  </p>
-                  {p.site_address && (
-                    <p className="flex items-start gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                      <span className="line-clamp-2">{p.site_address}</span>
-                    </p>
-                  )}
-                  <p className="flex items-center gap-2 text-slate-400">
-                    <Calendar className="w-3.5 h-3.5 shrink-0" />
-                    <span>Created: {formatIndianDateTime(p.created_at)}</span>
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-xl text-center mb-4">
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Scope Items
-                    </span>
-                    <span className="text-sm font-bold text-slate-800">
-                      {p.scope_items_count ?? 0}
-                    </span>
+                <div className="relative h-28 w-full bg-slate-100 border-b border-[#EFEAE2]">
+                  <Image
+                    src="/images/hero-renovation.jpg"
+                    alt={p.project_name}
+                    fill
+                    className="object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-transparent" />
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                    <StatusBadge status={p.status} size="sm" />
                   </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Variations
-                    </span>
-                    <span className="text-sm font-bold text-brand-600">
-                      {p.variations_count ?? 0}
-                    </span>
+                  <span className="absolute bottom-2.5 left-3 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/95 text-slate-800">
+                    {p.contract_type === 'lump_sum' ? 'Lump Sum' : 'Remeasurable BOQ'}
+                  </span>
+                </div>
+
+                <div className="p-5">
+                  <h2 className="font-bold text-slate-900 text-base leading-snug mb-3">
+                    {p.project_name}
+                  </h2>
+
+                  <div className="space-y-1.5 text-xs text-slate-600 mb-4">
+                    <p className="flex items-center gap-2">
+                      <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="font-medium text-slate-800">{p.client_name}</span>
+                      {p.client_phone && <span className="text-slate-400">({p.client_phone})</span>}
+                    </p>
+                    {p.site_address && (
+                      <p className="flex items-start gap-2">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">{p.site_address}</span>
+                      </p>
+                    )}
+                    <p className="flex items-center gap-2 text-slate-400">
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formatIndianDateTime(p.created_at)}</span>
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 p-2.5 bg-[#FAF7F2] border border-[#EFEAE2] rounded-2xl text-center">
+                    <div>
+                      <span className="text-[10px] uppercase font-semibold text-slate-400 block">
+                        Scope Items
+                      </span>
+                      <span className="text-sm font-bold text-slate-800">
+                        {p.scope_items_count ?? 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-semibold text-slate-400 block">
+                        Variations
+                      </span>
+                      <span className="text-sm font-bold text-brand-600">
+                        {p.variations_count ?? 0}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="px-5 py-3.5 border-t border-[#EFEAE2] bg-[#FAF7F2]/50 flex items-center justify-between">
                 <span className="text-xs text-slate-500">
                   Approved:{' '}
                   <strong className="text-emerald-700">
@@ -165,9 +258,9 @@ export default function ProjectsPage() {
 
                 <Link
                   href={`/projects/${p.id}`}
-                  className="text-xs font-bold text-slate-900 hover:text-brand-600 flex items-center gap-1"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700"
                 >
-                  Open Project <ArrowRight className="w-3.5 h-3.5" />
+                  Open <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </div>
