@@ -13,20 +13,8 @@ const ProductComparisonPreview = dynamic(
 const ConnectedRecordSection = dynamic(
   () => import('@/components/landing/ConnectedRecordSection').then((m) => m.ConnectedRecordSection)
 );
-const InnovationSection = dynamic(
-  () => import('@/components/landing/InnovationSection').then((m) => m.InnovationSection)
-);
-const BusinessModelSection = dynamic(
-  () => import('@/components/landing/BusinessModelSection').then((m) => m.BusinessModelSection)
-);
-const ExpertConsultationSection = dynamic(
-  () => import('@/components/landing/ExpertConsultationSection').then((m) => m.ExpertConsultationSection)
-);
 const LandingFAQ = dynamic(
   () => import('@/components/landing/LandingFAQ').then((m) => m.LandingFAQ)
-);
-const FinalCTA = dynamic(
-  () => import('@/components/landing/FinalCTA').then((m) => m.FinalCTA)
 );
 const LandingFooter = dynamic(
   () => import('@/components/landing/LandingFooter').then((m) => m.LandingFooter)
@@ -41,11 +29,7 @@ export default function LandingPage() {
       <HowItWorks />
       <ProductComparisonPreview />
       <ConnectedRecordSection />
-      <InnovationSection />
-      <BusinessModelSection />
-      <ExpertConsultationSection />
       <LandingFAQ />
-      <FinalCTA />
       <LandingFooter />
     </div>
   );

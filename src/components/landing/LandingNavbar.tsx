@@ -22,7 +22,7 @@ export const LandingNavbar: React.FC = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const handleTryDemo = async () => {
+  const handleExplore = async () => {
     try {
       setDemoLoading(true);
       const res = await demoLoginAction();
@@ -42,11 +42,10 @@ export const LandingNavbar: React.FC = () => {
   };
 
   const navItems = [
-    { href: '#how', label: 'How It Works' },
-    { href: '#product', label: 'Product' },
-    { href: '#why-varytrail', label: 'Why VaryTrail' },
-    { href: '#pricing', label: 'Pricing' },
-    { href: '#faq', label: 'FAQ' },
+    { href: '#how', label: 'How it works', isRoute: false },
+    { href: '#product', label: 'Product', isRoute: false },
+    { href: '/pricing', label: 'Pricing', isRoute: true },
+    { href: '#faq', label: 'FAQ', isRoute: false },
   ];
 
   return (
@@ -59,7 +58,6 @@ export const LandingNavbar: React.FC = () => {
         }`}
       >
         <div className="px-4 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-4">
-          {/* Left: VaryTrail Logo */}
           <Link
             href="/"
             className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F47A16] rounded-lg shrink-0"
@@ -74,97 +72,94 @@ export const LandingNavbar: React.FC = () => {
             />
           </Link>
 
-          {/* Center/Right: Desktop Navigation */}
-          <nav aria-label="Landing page navigation" className="hidden lg:flex items-center gap-1">
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="px-3.5 py-2 rounded-xl text-[13px] font-medium text-white/80 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F47A16] transition-colors whitespace-nowrap"
-              >
-                {item.label}
-              </a>
-            ))}
+          <nav aria-label="Landing page navigation" className="hidden md:flex items-center gap-1">
+            {navItems.map((item) =>
+              item.isRoute ? (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="px-4 py-2 rounded-xl text-[13px] font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="px-4 py-2 rounded-xl text-[13px] font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap"
+                >
+                  {item.label}
+                </a>
+              )
+            )}
           </nav>
 
-          {/* Right: Primary CTA */}
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          <div className="hidden md:flex items-center shrink-0">
             {user ? (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 bg-[#F47A16] hover:bg-[#ea580c] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F47A16] transition-colors"
+                className="inline-flex items-center gap-1.5 bg-[#F47A16] hover:bg-[#ea580c] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full shadow-sm transition-colors"
               >
                 Go to Dashboard
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             ) : (
               <button
                 type="button"
-                onClick={handleTryDemo}
+                onClick={handleExplore}
                 disabled={demoLoading}
-                className="inline-flex items-center gap-1.5 bg-[#F47A16] hover:bg-[#ea580c] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F47A16] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 bg-[#F47A16] hover:bg-[#ea580c] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full shadow-sm transition-colors whitespace-nowrap"
               >
-                {demoLoading ? 'Opening...' : 'Try Demo Account'}
+                {demoLoading ? 'Opening...' : 'Explore VaryTrail'}
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          {/* Mobile Hamburger */}
           <button
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-white/85 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F47A16]"
+            className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-white/85 hover:text-white hover:bg-white/10"
           >
             {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
           </button>
         </div>
 
-        {/* Mobile Menu Drawer */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-white/10 px-4 py-3 space-y-1">
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-medium text-white/85 hover:text-white hover:bg-white/10"
-              >
-                {item.label}
-              </a>
-            ))}
-            <div className="pt-2 pb-1 flex flex-col gap-2">
-              {user ? (
+          <div className="md:hidden border-t border-white/10 px-4 py-3 space-y-1">
+            {navItems.map((item) =>
+              item.isRoute ? (
                 <Link
-                  href="/dashboard"
+                  key={item.href}
+                  href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#F47A16] hover:bg-[#ea580c] text-white text-sm font-semibold rounded-full"
+                  className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-medium text-white/85 hover:text-white hover:bg-white/10"
                 >
-                  Go to Dashboard
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  {item.label}
                 </Link>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleTryDemo}
-                    disabled={demoLoading}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#F47A16] hover:bg-[#ea580c] text-white text-sm font-semibold rounded-full"
-                  >
-                    {demoLoading ? 'Opening...' : 'Try Demo Account'}
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/15 text-white text-sm font-semibold rounded-full border border-white/15"
-                  >
-                    Sign In
-                  </Link>
-                </>
-              )}
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-medium text-white/85 hover:text-white hover:bg-white/10"
+                >
+                  {item.label}
+                </a>
+              )
+            )}
+            <div className="pt-2 pb-1">
+              <button
+                type="button"
+                onClick={handleExplore}
+                disabled={demoLoading}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#F47A16] hover:bg-[#ea580c] text-white text-sm font-semibold rounded-full"
+              >
+                {demoLoading ? 'Opening...' : user ? 'Go to Dashboard' : 'Explore VaryTrail'}
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
         )}

@@ -27,17 +27,14 @@ export const LandingFooter: React.FC = () => {
 
           <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium">
             <a href="#how" className="hover:text-white transition-colors">
-              How It Works
+              How it works
             </a>
             <a href="#product" className="hover:text-white transition-colors">
               Product
             </a>
-            <a href="#why-varytrail" className="hover:text-white transition-colors">
-              Why VaryTrail
-            </a>
-            <a href="#pricing" className="hover:text-white transition-colors">
+            <Link href="/pricing" className="hover:text-white transition-colors">
               Pricing
-            </a>
+            </Link>
             <a href="#faq" className="hover:text-white transition-colors">
               FAQ
             </a>

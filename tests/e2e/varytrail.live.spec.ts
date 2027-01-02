@@ -199,26 +199,21 @@ test.describe('VaryTrail Live QA Suite', () => {
     const landingText = await page.locator('body').innerText();
     expect(landingText).not.toMatch(/\bClaimGuard\b/);
     expect(landingText).not.toMatch(/\bGemini\b/);
-    await expect(page.getByRole('heading', { name: /Extra Work\?\s*Get It Approved Before You Build\./i })).toBeVisible();
-    await page.locator('footer').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
+    await expect(page.getByRole('heading', { name: /Extra work\?\s*Get it approved\s*before you build\./i })).toBeVisible();
+    for (const frac of [0.25, 0.5, 0.75, 1]) {
+      await page.evaluate((f) => window.scrollTo(0, document.body.scrollHeight * f), frac);
+      await page.waitForTimeout(350);
+    }
     const brokenImages = await page.evaluate(() =>
       Array.from(document.querySelectorAll('img')).filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src)
     );
     expect(brokenImages).toEqual([]);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(page.getByText(/Projects Change\./i)).toBeVisible();
-    await expect(page.getByText(/From Site Request to Approved Variation\./i)).toBeVisible();
-    await expect(page.getByText(/Know What's Actually Extra\./i)).toBeVisible();
-    await page.getByRole('button', { name: /Request 2: False ceiling extension/i }).click();
-    await expect(page.getByText(/Additional quantity must be confirmed\./i)).toBeVisible();
-    await page.getByRole('button', { name: /Interactive 5-Step Walkthrough/i }).click();
-    await page.getByRole('button', { name: /05 Completion/i }).click();
-    await expect(page.getByText(/Evidence-to-Claim PDF Pack/i)).toBeVisible();
-    await expect(page.getByText(/Everything Connected\./i)).toBeVisible();
-    await expect(page.getByText(/Your Tools Store Information\./i)).toBeVisible();
-    await expect(page.getByText(/Simple Plans\. Clear Value\./i)).toBeVisible();
-    await expect(page.getByText(/Designed Around Real Construction Workflows\./i)).toBeVisible();
+    await expect(page.getByText(/Projects change\./i)).toBeVisible();
+    await expect(page.getByText(/VaryTrail turns changes into/i)).toBeVisible();
+    await expect(page.getByText(/From site instruction to/i)).toBeVisible();
+    await expect(page.getByText(/Track every change\. Get approval,/i)).toBeVisible();
+    await expect(page.getByText(/Keep everything in one place\./i)).toBeVisible();
     await expect(page.getByText(/What does VaryTrail do\?/i)).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileOverflow390 = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
