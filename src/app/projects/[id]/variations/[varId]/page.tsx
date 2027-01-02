@@ -1,32 +1,31 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  FileCheck2,
   ArrowLeft,
-  Share2,
-  ExternalLink,
-  Copy,
-  CheckCircle2,
-  Clock,
-  Camera,
-  FileText,
-  AlertTriangle,
-  Receipt,
-  Sparkles,
-  ChevronRight,
-  ShieldCheck,
-  Building,
-  User,
+  ArrowRight,
   Check,
-  Upload,
-  Image as ImageIcon,
-  Calendar,
-  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Copy,
+  ExternalLink,
+  FileCheck2,
+  FileText,
+  Lock,
+  MessageSquare,
+  Plus,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
   X,
-  FileBadge,
+  AlertCircle,
+  Calendar,
 } from 'lucide-react';
 import { dataStore } from '@/lib/data-store';
 import {
@@ -35,7 +34,6 @@ import {
   ScopeItem,
   VariationFile,
   VariationEvent,
-  BillingStatus,
   ApprovalStepRole,
   ApprovalStepDecision,
   InstructionChannel,
@@ -43,17 +41,13 @@ import {
 import { formatINR, formatIndianDateTime } from '@/lib/formatters';
 import { getNoticeStatus, getApprovalChain, getWaitingOnLabel } from '@/lib/notice-utils';
 import { StatusBadge } from '@/components/StatusBadge';
-import { ReadinessBar } from '@/components/ReadinessBar';
-import {
-  generateApprovalLinkAction,
-  submitCompletionFormAction,
-  updateBillingStatusAction,
-  uploadCompletionEvidenceAction,
-} from '@/app/actions/contractor-actions';
+import { generateApprovalLinkAction } from '@/app/actions/contractor-actions';
+
+type LifecycleStep = 'instruction' | 'scope' | 'approval' | 'completion';
+type ApprovalRouteMode = 'single' | 'multi';
 
 export default function VariationDetailsPage() {
   const params = useParams();
-  const router = useRouter();
   const projectId = (params.id as string) || '';
   const variationId = (params.varId as string) || (params.variationId as string) || '';
 
@@ -64,23 +58,21 @@ export default function VariationDetailsPage() {
   const [events, setEvents] = useState<VariationEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Link copy state
+  // Progressive disclosure states
+  const [showReadinessBreakdown, setShowReadinessBreakdown] = useState(false);
+  const [activeStepDrawer, setActiveStepDrawer] = useState<LifecycleStep | null>(null);
+  const [showRecordDrawer, setShowRecordDrawer] = useState(false);
+  const [showDeadlineEditor, setShowDeadlineEditor] = useState(false);
+  const [showReviseModal, setShowReviseModal] = useState(false);
+  const [routeMode, setRouteMode] = useState<ApprovalRouteMode>('single');
+
+  // Action states
   const [copied, setCopied] = useState(false);
   const [generatingToken, setGeneratingToken] = useState(false);
-
-  // Completion Form State
-  const [completionDate, setCompletionDate] = useState('');
-  const [finalQuantity, setFinalQuantity] = useState<number>(0);
-  const [finalAmount, setFinalAmount] = useState<number>(0);
-  const [contractorConfirmed, setContractorConfirmed] = useState(false);
-  const [savingCompletion, setSavingCompletion] = useState(false);
-
-  // Evidence Upload State
-  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Governance & Multi-step Approval State
+  // Form states
   const [stepComment, setStepComment] = useState('');
   const [reviewerName, setReviewerName] = useState('Rajesh Kumar');
   const [editingNoticeDays, setEditingNoticeDays] = useState<number>(28);
@@ -89,8 +81,7 @@ export default function VariationDetailsPage() {
   const [instChannel, setInstChannel] = useState<InstructionChannel>('whatsapp');
   const [instText, setInstText] = useState('');
 
-  // Approval Lock & Versioning (v1 -> v2)
-  const [showReviseForm, setShowReviseForm] = useState(false);
+  // Next version form state
   const [revTitle, setRevTitle] = useState('');
   const [revDesc, setRevDesc] = useState('');
   const [revQty, setRevQty] = useState<number>(1);
@@ -103,7 +94,6 @@ export default function VariationDetailsPage() {
       setLoading(true);
       setError(null);
 
-      // Load variation first
       const v = await dataStore.getVariation(variationId);
       if (!v) {
         setLoading(false);
@@ -122,7 +112,6 @@ export default function VariationDetailsPage() {
       setFiles(fList);
       setEvents(eList);
 
-      // Sync client decision from server demo token store if approved in a separate browser/device
       if (v.approval_token && !v.client_decision && !(await dataStore.hasLiveAuthUser())) {
         try {
           const syncRes = await fetch(`/api/approval/${v.approval_token}`);
@@ -146,16 +135,6 @@ export default function VariationDetailsPage() {
         }
       }
 
-      // Set initial completion form values from variation
-      setCompletionDate(
-        v.completion_date || new Date().toISOString().split('T')[0]
-      );
-      setFinalQuantity(v.final_quantity ?? v.additional_quantity ?? 0);
-      setFinalAmount(v.final_amount ?? v.total_amount ?? 0);
-      setContractorConfirmed(
-        Boolean(v.contractor_confirmed_completion) ||
-        v.status?.toLowerCase() === 'completed'
-      );
       setEditingNoticeDays(v.notice_deadline_days ?? 28);
       setEditingNoticeDate(
         (v.notice_date || v.created_at || new Date().toISOString()).split('T')[0]
@@ -166,6 +145,10 @@ export default function VariationDetailsPage() {
       setRevQty(v.additional_quantity ?? 1);
       setRevUnit(v.unit || '');
       setRevRate(v.unit_rate ?? 0);
+
+      if (v.approval_chain && v.approval_chain.some((s) => s.decision !== 'pending')) {
+        setRouteMode('multi');
+      }
 
       if (v.scope_item_id && proj) {
         const scopes = await dataStore.getScopeItems(proj.id);
@@ -186,11 +169,13 @@ export default function VariationDetailsPage() {
 
   const handleGenerateApprovalLink = async () => {
     if (!variation?.instruction?.text) {
-      setError('Written instruction is required before sending for approval. Record instruction below first.');
+      setError('Written instruction is required before sending for approval. Click "View Record" to log it first.');
+      setShowRecordDrawer(true);
       return;
     }
     if (!variation?.reviewed_confirmed_by) {
-      setError('Human confirmation required: confirm "Reviewed and confirmed by [name]" before sending.');
+      setError('Human confirmation required: confirm "Reviewed and confirmed by [name]" inside View Record first.');
+      setShowRecordDrawer(true);
       return;
     }
     try {
@@ -201,7 +186,7 @@ export default function VariationDetailsPage() {
         const result = await generateApprovalLinkAction(variationId);
         if (result.success) tokenGenerated = true;
       } catch {
-        // Server action may not see browser localStorage in demo mode
+        // Fallback for local demo mode
       }
 
       if (!tokenGenerated && !(await dataStore.hasLiveAuthUser())) {
@@ -213,7 +198,7 @@ export default function VariationDetailsPage() {
         setError('Failed to generate approval link.');
         return;
       }
-      setSuccessMessage('Secure 7-day client approval link generated successfully.');
+      setSuccessMessage('Secure 7-day client approval link generated.');
       await loadAll();
     } catch (e) {
       console.error(e);
@@ -236,125 +221,6 @@ export default function VariationDetailsPage() {
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const isApproved =
-    variation?.approval_status?.toLowerCase() === 'approved' ||
-    variation?.client_decision?.toLowerCase() === 'approved' ||
-    variation?.client_decision?.toLowerCase() === 'approve';
-
-  // Completion form submit
-  const handleSaveCompletionForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!variation) return;
-
-    setSavingCompletion(true);
-    setError(null);
-    setSuccessMessage(null);
-
-    try {
-      const res = await submitCompletionFormAction(variation.id, {
-        completion_date: completionDate,
-        final_quantity: Number(finalQuantity),
-        final_amount: Number(finalAmount),
-        contractor_confirmed_completion: contractorConfirmed,
-      });
-
-      if (!res.success) {
-        setError(res.error || 'Failed to update completion details.');
-      } else {
-        setSuccessMessage('Completion record saved. Readiness scores updated.');
-        await loadAll();
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error updating completion details.';
-      setError(msg);
-    } finally {
-      setSavingCompletion(false);
-    }
-  };
-
-  // Multiple image upload handler
-  const handleMultipleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = Array.from(e.target.files || []);
-    if (selectedFiles.length === 0 || !variation) return;
-
-    // Reset input so change event triggers again if needed
-    e.target.value = '';
-
-    const allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    const maxSizeBytes = 5 * 1024 * 1024; // 5 MB
-
-    // Validate type and size
-    for (const f of selectedFiles) {
-      if (!allowedMimeTypes.includes(f.type.toLowerCase())) {
-        setError(`File "${f.name}" has invalid format. Only JPG, PNG, and WEBP files are accepted.`);
-        return;
-      }
-      if (f.size > maxSizeBytes) {
-        setError(`File "${f.name}" exceeds 5 MB. Each image must be under 5 MB.`);
-        return;
-      }
-    }
-
-    const currentAfterCount = files.filter((f) => f.evidence_stage === 'after').length;
-    if (currentAfterCount + selectedFiles.length > 5) {
-      setError(
-        `Maximum 5 completion photographs allowed. You already have ${currentAfterCount} photo(s). Adding ${selectedFiles.length} would exceed the limit.`
-      );
-      return;
-    }
-
-    setUploading(true);
-    setError(null);
-    setSuccessMessage(null);
-
-    try {
-      const photoPayload = await Promise.all(
-        selectedFiles.map((file) => {
-          return new Promise<{ dataUrl: string; type: string; name: string; size: number }>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () =>
-              resolve({
-                dataUrl: reader.result as string,
-                type: file.type,
-                name: file.name,
-                size: file.size,
-              });
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-          });
-        })
-      );
-
-      const res = await uploadCompletionEvidenceAction(variation.id, photoPayload);
-      if (!res.success) {
-        setError(res.error || 'Failed to upload completion evidence.');
-      } else {
-        setSuccessMessage(
-          `Successfully uploaded ${selectedFiles.length} completion photo(s). Completion Evidence Readiness score updated to ${res.newScore}%.`
-        );
-        await loadAll();
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error uploading images.';
-      setError(msg);
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  // Billing status change handler
-  const handleBillingChange = async (newStatus: BillingStatus) => {
-    if (!variation) return;
-    try {
-      const res = await updateBillingStatusAction(variation.id, newStatus);
-      if (res.success) {
-        await loadAll();
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   const handleSaveNoticeSettings = async () => {
     if (!variation) return;
     const updated = await dataStore.updateVariation(variation.id, {
@@ -363,6 +229,7 @@ export default function VariationDetailsPage() {
     });
     if (updated) {
       setVariation(updated);
+      setShowDeadlineEditor(false);
       setSuccessMessage('Claim notice deadline updated.');
     }
   };
@@ -384,7 +251,7 @@ export default function VariationDetailsPage() {
         channel: instChannel,
       });
       setVariation(updated);
-      setSuccessMessage('Written instruction recorded. You can now send for approval.');
+      setSuccessMessage('Written instruction recorded.');
       await loadAll();
     }
   };
@@ -453,8 +320,15 @@ export default function VariationDetailsPage() {
             ? 'Revision Requested'
             : 'Awaiting Approval',
       approved_version: allApproved ? nextVersion : variation.approved_version,
-      client_decision: allApproved ? 'Approved' : anyRejected ? 'Rejected' : anyRevision ? 'Revision Requested' : variation.client_decision,
-      client_decision_at: allApproved || anyRejected || anyRevision ? now : variation.client_decision_at,
+      client_decision: allApproved
+        ? 'Approved'
+        : anyRejected
+          ? 'Rejected'
+          : anyRevision
+            ? 'Revision Requested'
+            : variation.client_decision,
+      client_decision_at:
+        allApproved || anyRejected || anyRevision ? now : variation.client_decision_at,
     });
 
     if (updated) {
@@ -466,7 +340,7 @@ export default function VariationDetailsPage() {
       });
       setStepComment('');
       setVariation(updated);
-      setSuccessMessage(`${role.replace('_', ' ')} decision (${decision.replace('_', ' ')}) recorded.`);
+      setSuccessMessage(`${role.replace('_', ' ')} decision recorded.`);
       await loadAll();
     }
   };
@@ -493,26 +367,28 @@ export default function VariationDetailsPage() {
       reviewerName || 'Contractor'
     );
     if (updated) {
-      setShowReviseForm(false);
+      setShowReviseModal(false);
       setRevNote('');
       setVariation(updated);
-      setSuccessMessage(`Created v${updated.current_version}. Previous approved version locked in history; fresh approval is required.`);
+      setSuccessMessage(
+        `Created v${updated.current_version}. Previous approved version locked in history; fresh approval is required.`
+      );
       await loadAll();
     }
   };
 
   if (loading) {
     return (
-      <div className="py-24 text-center">
-        <div className="w-8 h-8 border-3 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-        <p className="text-xs text-slate-500">Loading variation order...</p>
+      <div className="bg-white rounded-3xl border border-[#EFEAE2] py-24 text-center">
+        <div className="w-8 h-8 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+        <p className="text-xs text-slate-500">Loading variation details...</p>
       </div>
     );
   }
 
   if (!variation || !project) {
     return (
-      <div className="py-16 text-center max-w-md mx-auto bg-white rounded-2xl border border-slate-200 p-8 shadow-xs">
+      <div className="py-16 text-center max-w-md mx-auto bg-white rounded-3xl border border-[#EFEAE2] p-8 shadow-2xs">
         <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-2" />
         <h2 className="text-lg font-bold text-slate-900">Variation Not Found</h2>
         <p className="text-xs text-slate-500 mt-1">
@@ -520,7 +396,7 @@ export default function VariationDetailsPage() {
         </p>
         <Link
           href="/projects"
-          className="mt-4 inline-block bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl"
+          className="mt-4 inline-block bg-brand-500 text-white text-xs font-semibold px-5 py-2.5 rounded-full"
         >
           Back to Projects
         </Link>
@@ -528,1072 +404,926 @@ export default function VariationDetailsPage() {
     );
   }
 
+  const isApproved =
+    variation.approval_status?.toLowerCase() === 'approved' ||
+    variation.client_decision?.toLowerCase() === 'approved' ||
+    variation.client_decision?.toLowerCase() === 'approve';
+  const isCompleted =
+    variation.status?.toLowerCase() === 'completed' ||
+    Boolean(variation.contractor_confirmed_completion);
   const completionPhotos = files.filter((f) => f.evidence_stage === 'after');
   const beforePhotos = files.filter(
     (f) => f.evidence_stage === 'before' || f.evidence_stage === 'quotation' || f.evidence_stage === 'boq'
   );
+  const noticeInfo = getNoticeStatus(
+    variation.notice_date || variation.created_at,
+    variation.notice_deadline_days,
+    variation.approval_status
+  );
+  const approvalChain = getApprovalChain(variation);
+  const waitingLabel = getWaitingOnLabel(approvalChain);
 
-  const billingOptions: BillingStatus[] = [
-    'Not Billed',
-    'Billed',
-    'Partially Paid',
-    'Paid',
-    'Payment Disputed',
+  const preScore = variation.pre_work_readiness_score ?? 0;
+  const ringRadius = 18;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference - (Math.min(100, Math.max(0, preScore)) / 100) * ringCircumference;
+
+  const currentVersion = variation.current_version || 1;
+  const voCode = `VO-${variation.id.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase()} · v${currentVersion}`;
+  const evidenceHref = `/projects/${project.id}/variations/${variation.id}/evidence`;
+  const pdfHref = `/projects/${project.id}/variations/${variation.id}/claim-pdf`;
+
+  const whatsappText = encodeURIComponent(
+    `Hello ${project.client_name}, please review & approve the variation "${variation.title}" (${formatINR(
+      variation.total_amount
+    )}) for ${project.project_name}: ${approvalUrl}`
+  );
+
+  const lifecycleSteps: {
+    id: LifecycleStep;
+    title: string;
+    subtitle: string;
+    done: boolean;
+    active: boolean;
+  }[] = [
+    {
+      id: 'instruction',
+      title: 'Instruction Logged',
+      subtitle: variation.instruction?.text
+        ? `${variation.instruction.channel.toUpperCase()} • ${variation.instruction.instructed_by}`
+        : 'Pending instruction',
+      done: Boolean(variation.instruction?.text),
+      active: !variation.instruction?.text,
+    },
+    {
+      id: 'scope',
+      title: 'Scope Matched',
+      subtitle: scopeItem ? `BOQ: ${scopeItem.item_name}` : variation.contractor_classification || 'AI + Human Check',
+      done: Boolean(variation.contractor_classification || variation.ai_classification),
+      active: Boolean(variation.instruction?.text) && !variation.contractor_classification,
+    },
+    {
+      id: 'approval',
+      title: 'Client Approval',
+      subtitle: isApproved
+        ? `Locked (Approved v${variation.approved_version || currentVersion})`
+        : variation.approval_token
+          ? 'Link sent • Pending'
+          : 'Awaiting link',
+      done: isApproved,
+      active: Boolean(variation.instruction?.text) && !isApproved,
+    },
+    {
+      id: 'completion',
+      title: 'Work Completed',
+      subtitle: isCompleted
+        ? `${completionPhotos.length} photo(s) • Verified`
+        : `${completionPhotos.length} photo(s) uploaded`,
+      done: isCompleted && completionPhotos.length > 0,
+      active: isApproved && !(isCompleted && completionPhotos.length > 0),
+    },
   ];
 
   return (
-    <div className="space-y-6 pb-8 w-full">
+    <div className="w-full space-y-5 pb-14">
+      {/* Feedback Banners */}
+      {error && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-3">
+          <span className="font-medium">{error}</span>
+          <button type="button" onClick={() => setError(null)} className="font-bold text-rose-700">
+            Dismiss
+          </button>
+        </div>
+      )}
+      {successMessage && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-3">
+          <span className="font-medium">{successMessage}</span>
+          <button type="button" onClick={() => setSuccessMessage(null)} className="font-bold text-emerald-700">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-slate-500">
-        <Link href="/projects" className="hover:text-slate-900">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 min-w-0">
+        <Link
+          href={`/projects/${project.id}`}
+          aria-label="Back to project"
+          className="w-7 h-7 rounded-full bg-white border border-[#EFEAE2] flex items-center justify-center text-slate-700 hover:border-brand-300 transition-colors shrink-0"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+        </Link>
+        <Link href="/projects" className="hover:text-slate-900 font-medium">
           Projects
         </Link>
-        <ChevronRight className="w-3.5 h-3.5" />
-        <Link href={`/projects/${project.id}`} className="hover:text-slate-900 font-medium">
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+        <Link href={`/projects/${project.id}`} className="hover:text-slate-900 font-medium truncate max-w-[180px]">
           {project.project_name}
         </Link>
-        <ChevronRight className="w-3.5 h-3.5" />
-        <span className="text-slate-800 font-semibold truncate">{variation.title}</span>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+        <span className="text-slate-900 font-bold truncate">{variation.title}</span>
       </div>
 
-      {/* Alerts */}
-      {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2 shadow-2xs">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2 shadow-2xs">
-          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-          <span>{successMessage}</span>
-        </div>
-      )}
-
-      {/* Main Variation Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-6">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded">
-                VO-{variation.id.slice(-6).toUpperCase()} • v{variation.current_version || 1}
+      {/* 1. TOP HEADER */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-2 min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            {variation.title}
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold tracking-wide px-3 py-1 rounded-full bg-white border border-[#EFEAE2] text-slate-700">
+              {voCode}
+            </span>
+            <StatusBadge status={variation.approval_status} size="sm" />
+            <StatusBadge status={variation.status} size="sm" />
+            <StatusBadge status={variation.billing_status} size="sm" />
+            {isApproved && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <Lock className="w-3 h-3" />
+                Locked (Approved v{variation.approved_version || currentVersion})
               </span>
-              {isApproved && (
-                <span className="text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                  Locked (Approved v{variation.approved_version || variation.current_version || 1})
-                </span>
-              )}
-              <StatusBadge status={variation.approval_status} size="sm" />
-              <StatusBadge status={variation.status} size="sm" />
-              <StatusBadge status={variation.billing_status} size="sm" />
-            </div>
-
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              {variation.title}
-            </h1>
-
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-              {variation.description}
-            </p>
-          </div>
-
-          <div className="text-left md:text-right">
-            <span className="text-xs font-semibold text-slate-400 block uppercase">
-              Total Variation Claim
-            </span>
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              {formatINR(variation.total_amount)}
-            </span>
-            <span className="text-[11px] text-slate-500 block mt-0.5">
-              {variation.additional_quantity} {variation.unit} @ {formatINR(variation.unit_rate)}
-            </span>
-          </div>
-        </div>
-
-        {/* Dual Readiness Scores (Core Feature) */}
-        <div className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-brand-600" />
-              VaryTrail Readiness Scores
-            </span>
-            <span className="text-[11px] text-slate-500">
-              Contractual & Evidence Audit Assessment
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <ReadinessBar
-              label="1. Pre-Work Approval Readiness"
-              score={variation.pre_work_readiness_score}
-              type="pre_work"
-            />
-            <ReadinessBar
-              label="2. Completion Evidence Readiness"
-              score={variation.completion_readiness_score}
-              type="completion"
-            />
-          </div>
-          <p className="text-[11px] text-slate-500">
-            Note: Readiness scores measure documentation completeness only, not legal enforceability.
-          </p>
-        </div>
-
-        {/* Approval Lock & Version Revision Controls (H1 / H2 / H3) */}
-        {(isApproved || (variation.version_history && variation.version_history.length > 0)) && (
-          <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wide block">
-                  Version Control &amp; Approval Lock (Current: v{variation.current_version || 1})
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  {isApproved
-                    ? 'Approved version is immutable. Editing scope, quantity, or price creates a new version requiring fresh client approval.'
-                    : 'Previous approved versions are preserved in immutable history below.'}
-                </span>
-              </div>
-              {isApproved && (
-                <button
-                  type="button"
-                  onClick={() => setShowReviseForm(!showReviseForm)}
-                  className="px-3 py-1.5 rounded-xl bg-navy-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
-                >
-                  {showReviseForm ? 'Cancel Revision' : `Edit Price / Scope (Create v${(variation.current_version || 1) + 1})`}
-                </button>
-              )}
-            </div>
-
-            {showReviseForm && (
-              <form onSubmit={handleReviseVersion} className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
-                <span className="text-xs font-bold text-amber-900 block">
-                  Create Revision v{(variation.current_version || 1) + 1} (Locks v{variation.current_version || 1} &amp; resets approval)
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={revTitle}
-                    onChange={(e) => setRevTitle(e.target.value)}
-                    placeholder="Variation title"
-                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                  />
-                  <input
-                    type="text"
-                    value={revNote}
-                    onChange={(e) => setRevNote(e.target.value)}
-                    placeholder="Reason for revision (e.g. Updated quantity)"
-                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <input
-                    type="number"
-                    step="any"
-                    min="0.1"
-                    required
-                    value={revQty}
-                    onChange={(e) => setRevQty(Number(e.target.value))}
-                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white font-mono"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={revUnit}
-                    onChange={(e) => setRevUnit(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    min="1"
-                    required
-                    value={revRate}
-                    onChange={(e) => setRevRate(Number(e.target.value))}
-                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white font-mono"
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800">
-                    New Total: {formatINR((Number(revQty) || 0) * (Number(revRate) || 0))}
-                  </span>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold"
-                  >
-                    Save as v{(variation.current_version || 1) + 1} &amp; Request Re-Approval
-                  </button>
-                </div>
-              </form>
             )}
+          </div>
+        </div>
 
-            {variation.version_history && variation.version_history.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[11px] font-bold text-slate-600 block">Archived Versions:</span>
-                {variation.version_history.map((vh) => (
-                  <div key={vh.version} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] flex flex-wrap items-center justify-between gap-2">
-                    <span>
-                      <strong>v{vh.version}</strong> ({vh.approval_status}) — {vh.additional_quantity} {vh.unit} @ {formatINR(vh.unit_rate)} = <strong>{formatINR(vh.total_amount)}</strong>
-                    </span>
-                    <span className="text-slate-400">{formatIndianDateTime(vh.updated_at)}</span>
+        {/* Right Actions */}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowReviseModal(true)}
+            className="min-h-[42px] inline-flex items-center gap-1.5 bg-white hover:bg-[#FAF7F2] text-slate-800 border border-[#EFEAE2] text-xs font-bold px-4 py-2.5 rounded-full shadow-2xs transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5 text-slate-500" />
+            {isApproved ? `Edit Price / Scope (v${currentVersion + 1})` : `Create Next Version (v${currentVersion + 1})`}
+          </button>
+
+          <Link
+            href={evidenceHref}
+            className="min-h-[42px] inline-flex items-center gap-1.5 bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold px-5 py-2.5 rounded-full shadow-xs transition-colors"
+          >
+            Evidence &amp; Claim Page
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      {/* 2. COMPACT READINESS & VALUE STRIP */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Pre-Work Approval Readiness */}
+        <div className="lg:col-span-7 bg-white rounded-3xl border border-[#EFEAE2] p-5 shadow-2xs">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                    preScore >= 100
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : 'bg-amber-50 text-amber-600'
+                  }`}
+                >
+                  {preScore >= 100 ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <Clock className="w-4 h-4" />
+                  )}
+                </span>
+                <p className="text-sm sm:text-base font-extrabold text-slate-900">
+                  Pre-Work Approval Readiness: {preScore}%
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowReadinessBreakdown((prev) => !prev)}
+                aria-expanded={showReadinessBreakdown}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-600 transition-colors"
+              >
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    showReadinessBreakdown ? 'rotate-180 text-brand-600' : ''
+                  }`}
+                />
+                {showReadinessBreakdown ? 'Hide breakdown' : 'How is this calculated?'}
+              </button>
+            </div>
+
+            {/* Circular Progress Ring */}
+            <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+              <svg className="w-12 h-12 -rotate-90" viewBox="0 0 44 44">
+                <circle
+                  cx="22"
+                  cy="22"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="#EFEAE2"
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r={ringRadius}
+                  fill="none"
+                  stroke={preScore >= 90 ? '#10b981' : '#F97316'}
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                />
+              </svg>
+              <span className="absolute text-[11px] font-extrabold text-slate-900">
+                {preScore}%
+              </span>
+            </div>
+          </div>
+
+          {!isApproved && (
+            <p className="mt-2.5 text-[11px] font-semibold text-amber-700 bg-amber-50/70 border border-amber-200/70 rounded-xl px-3 py-1.5">
+              Client approval is pending. This variation is not yet approved.
+            </p>
+          )}
+
+          {showReadinessBreakdown && (
+            <div className="mt-4 pt-3.5 border-t border-[#EFEAE2] space-y-2 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {[
+                  { label: 'BOQ Compare', pts: 20, ok: Boolean(variation.ai_classification || variation.contractor_classification) },
+                  { label: 'Scope & Qty', pts: 20, ok: Boolean(variation.additional_quantity && variation.additional_quantity > 0) },
+                  { label: 'Price Recorded', pts: 20, ok: Boolean(variation.total_amount && variation.total_amount > 0) },
+                  { label: 'Before Photo', pts: 10, ok: beforePhotos.length > 0 || Boolean(variation.instruction?.photo_url) },
+                  { label: 'Client Approval', pts: 30, ok: isApproved },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className={`rounded-xl p-2 border ${
+                      item.ok
+                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
+                        : 'bg-[#FAF7F2] border-[#EFEAE2] text-slate-500'
+                    }`}
+                  >
+                    <p className="font-bold text-[11px]">{item.label}</p>
+                    <p className="text-[10px] font-semibold">{item.ok ? `+${item.pts}` : `0 / ${item.pts}`}</p>
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-        )}
+              <p className="text-[11px] text-slate-500">
+                Readiness scores measure documentation completeness only, not legal enforceability.
+              </p>
+            </div>
+          )}
+        </div>
 
-        {/* Requirement 3: 8-Stage Audit Lifecycle Timeline */}
-        <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <span className="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-brand-600" />
-              Variation Claim Lifecycle Audit Timeline
-            </span>
-            <span className="text-[11px] text-slate-500 font-medium">
-              8-Stage Verification Track
+        {/* Right: Total Variation Value */}
+        <div className="lg:col-span-5 bg-white rounded-3xl border border-[#EFEAE2] p-5 shadow-2xs flex flex-col justify-center">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500">Total Variation Value</span>
+            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              {formatINR(variation.total_amount)}
             </span>
           </div>
+          <p className="text-xs text-slate-500 mt-1.5 text-right">
+            {variation.additional_quantity} {variation.unit} @ {formatINR(variation.unit_rate)} / {variation.unit}
+            {scopeItem ? ' • Contract BOQ Rate Applied' : ' • Contractor Confirmed'}
+          </p>
+        </div>
+      </div>
 
-          {/* Timeline Grid (Desktop & Mobile Responsive) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-            {[
-              {
-                step: 1,
-                name: 'Request Created',
-                done: Boolean(variation.client_request_id),
-                status: variation.client_request_id ? 'Logged' : 'Direct',
-              },
-              {
-                step: 2,
-                name: 'Scope Compared',
-                done: Boolean(variation.ai_classification) || Boolean(variation.scope_item_id),
-                status: variation.ai_classification ? 'AI Audited' : 'Verified',
-              },
-              {
-                step: 3,
-                name: 'Variation Created',
-                done: true,
-                status: 'Created',
-              },
-              {
-                step: 4,
-                name: 'Approval Sent',
-                done: Boolean(variation.approval_token),
-                status: variation.approval_token ? 'Link Active' : 'Pending',
-              },
-              {
-                step: 5,
-                name: 'Client Approved',
-                done: isApproved,
-                status: isApproved ? 'Accepted' : 'Awaiting',
-              },
-              {
-                step: 6,
-                name: 'Work Completed',
-                done: variation.status?.toLowerCase() === 'completed' || Boolean(variation.contractor_confirmed_completion),
-                status: variation.status?.toLowerCase() === 'completed' || Boolean(variation.contractor_confirmed_completion) ? 'Done' : 'Execution',
-              },
-              {
-                step: 7,
-                name: 'Evidence Uploaded',
-                done: completionPhotos.length > 0,
-                status: completionPhotos.length > 0 ? `${completionPhotos.length} Photo(s)` : 'Pending',
-              },
-              {
-                step: 8,
-                name: 'PDF Generated',
-                done: isApproved,
-                status: isApproved ? 'Ready' : 'Locked',
-              },
-            ].map((item) => (
-              <div
-                key={item.step}
-                className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${
-                  item.done
-                    ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
-                    : 'bg-slate-50/70 border-slate-200 text-slate-500'
+      {/* 3. INTERACTIVE 4-STEP LIFECYCLE CYCLE */}
+      <div className="bg-white rounded-3xl border border-[#EFEAE2] p-4 sm:p-5 shadow-2xs">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {lifecycleSteps.map((step, idx) => (
+            <button
+              key={step.id}
+              type="button"
+              onClick={() =>
+                setActiveStepDrawer((prev) => (prev === step.id ? null : step.id))
+              }
+              className={`text-left rounded-2xl p-3.5 border transition-all flex items-start gap-3 ${
+                activeStepDrawer === step.id
+                  ? 'bg-[#FFF3E8] border-brand-400 shadow-2xs'
+                  : 'bg-[#FAF7F2]/60 border-[#EFEAE2] hover:border-brand-300'
+              }`}
+            >
+              <span
+                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
+                  step.done
+                    ? 'bg-emerald-500 text-white'
+                    : step.active
+                      ? 'bg-brand-500 text-white'
+                      : 'bg-white border border-[#EFEAE2] text-slate-400'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                      item.done
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 text-slate-600'
-                    }`}
-                  >
-                    {item.done ? '✓' : item.step}
-                  </span>
-                  <span
-                    className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                      item.done
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {item.status}
-                  </span>
-                </div>
-                <div>
-                  <h4 className="text-[11px] font-bold leading-tight truncate">
-                    {item.name}
-                  </h4>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Commercial & Scope Comparison Breakdown */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          <div className="p-4 rounded-xl border border-slate-200 space-y-2">
-            <span className="text-xs font-bold text-slate-800 block">
-              Pricing Specification
-            </span>
-            <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Classification:</span>
-                <span className="font-semibold text-slate-800">
-                  {variation.contractor_classification}
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Additional Quantity:</span>
-                <span className="font-semibold text-slate-800">
-                  {variation.additional_quantity} {variation.unit}
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Agreed Unit Rate:</span>
-                <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  {formatINR(variation.unit_rate)} / {variation.unit}
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                    {variation.rate_source === 'contract_boq'
-                      ? 'Contract BOQ Rate'
-                      : variation.ai_suggested_rate
-                        ? 'AI Suggestion'
-                        : 'Confirmed Rate'}
-                  </span>
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-slate-100 text-[11px] text-slate-600">
-                <span>Formula:</span>
-                <span className="font-mono font-semibold text-slate-800">
-                  {variation.additional_quantity} {variation.unit} × {formatINR(variation.unit_rate)} = {formatINR(variation.total_amount)}
-                </span>
-              </div>
-              <div className="flex justify-between py-1 font-bold">
-                <span className="text-slate-800">Approved Claim Amount:</span>
-                <span className="text-brand-700">{formatINR(variation.total_amount)}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl border border-slate-200 space-y-2 bg-slate-50/50">
-            <span className="text-xs font-bold text-slate-800 block">
-              Baseline Contract Scope Comparison
-            </span>
-            {scopeItem ? (
-              <div className="space-y-1.5 text-xs text-slate-600">
-                <p>
-                  Linked to original BOQ item: <strong>{scopeItem.item_name}</strong>
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Contract base: {scopeItem.quantity} {scopeItem.unit} @ {formatINR(scopeItem.unit_rate)} (Total {formatINR(scopeItem.total_amount)})
-                </p>
-                <p className="text-[11px] text-slate-700 bg-white p-2 rounded-lg border border-slate-200">
-                  Original spec: {scopeItem.specification || 'Standard execution spec'}
-                </p>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 leading-relaxed">
-                This is a brand new scope item not included in original BOQ. 100% additional billable work.
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Written Instruction, Notice Deadline & Multi-Step Approval Chain */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* 1. Written Instruction & Human Confirmation Gate */}
-          <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
-                1. Written Instruction Record
+                {step.done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : idx + 1}
               </span>
-              {variation.instruction?.text ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Recorded ({variation.instruction.channel.toUpperCase()})
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 truncate">{step.title}</p>
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">{step.subtitle}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Step Popover Detail */}
+        {activeStepDrawer && (
+          <div className="mt-4 pt-4 border-t border-[#EFEAE2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            {activeStepDrawer === 'instruction' && (
+              <div className="space-y-1">
+                <p className="font-bold text-slate-900">Step 1: Written Instruction Proof</p>
+                <p className="text-slate-600">
+                  {variation.instruction?.text
+                    ? `"${variation.instruction.text}" — ${variation.instruction.instructed_by} via ${variation.instruction.channel}`
+                    : 'No written instruction recorded yet.'}
+                </p>
+              </div>
+            )}
+            {activeStepDrawer === 'scope' && (
+              <div className="space-y-1">
+                <p className="font-bold text-slate-900">Step 2: Scope &amp; Contract Rate Match</p>
+                <p className="text-slate-600">
+                  Classification: <strong>{variation.contractor_classification || variation.ai_classification || 'Pending'}</strong> •{' '}
+                  {variation.reviewed_confirmed_by
+                    ? `Confirmed by ${variation.reviewed_confirmed_by}`
+                    : 'Awaiting human confirmation'}
+                </p>
+              </div>
+            )}
+            {activeStepDrawer === 'approval' && (
+              <div className="space-y-1">
+                <p className="font-bold text-slate-900">Step 3: Client Approval Status</p>
+                <p className="text-slate-600">
+                  {isApproved
+                    ? `Approved (${variation.client_decision_at ? formatIndianDateTime(variation.client_decision_at) : 'Signed'}) • Version ${variation.approved_version || currentVersion} locked`
+                    : variation.approval_token
+                      ? `Approval link active (${waitingLabel})`
+                      : 'Generate an approval link below to send to client.'}
+                </p>
+              </div>
+            )}
+            {activeStepDrawer === 'completion' && (
+              <div className="space-y-1">
+                <p className="font-bold text-slate-900">Step 4: Completion Evidence</p>
+                <p className="text-slate-600">
+                  {completionPhotos.length} completion photo(s) uploaded • Completion Readiness: {variation.completion_readiness_score ?? 0}%
+                </p>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setActiveStepDrawer(null)}
+              className="text-xs font-bold text-slate-500 hover:text-slate-900 self-start sm:self-center shrink-0"
+            >
+              Close
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 4. TWO-COLUMN MAIN WORKSPACE */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* LEFT: Before vs. After Scope Comparison */}
+        <div className="lg:col-span-7 bg-white rounded-3xl border border-[#EFEAE2] p-5 sm:p-6 shadow-2xs space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-slate-900">
+              Before vs. After Scope Comparison
+            </h2>
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#FAF7F2] border border-[#EFEAE2] text-slate-600">
+              Visual Proof
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-11 gap-3 items-stretch">
+            {/* Original Contract Base */}
+            <div className="md:col-span-5 rounded-2xl bg-[#FAF7F2] border border-[#EFEAE2] p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                  Original Contract Base
                 </span>
+                <p className="text-sm font-bold text-slate-900">
+                  {scopeItem ? scopeItem.item_name : 'Original BOQ Reference'}
+                </p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {scopeItem
+                    ? `Base Scope: ${scopeItem.quantity} ${scopeItem.unit} @ ${formatINR(scopeItem.unit_rate)} / ${scopeItem.unit}`
+                    : project.drawings_reference || 'No direct BOQ match — priced as new item'}
+                </p>
+                {scopeItem?.specification && (
+                  <p className="text-[11px] text-slate-500">{scopeItem.specification}</p>
+                )}
+              </div>
+
+              {beforePhotos[0] ? (
+                <div className="relative h-24 rounded-xl overflow-hidden border border-[#EFEAE2]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={beforePhotos[0].file_url}
+                    alt="Before work site"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
               ) : (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                  Missing — Blocks Approval Send
-                </span>
+                <div className="h-24 rounded-xl border border-dashed border-[#DFD8CE] bg-white flex items-center justify-center text-[11px] text-slate-400 px-3 text-center">
+                  Original BOQ / Drawing Baseline
+                </div>
               )}
             </div>
 
-            {variation.instruction?.text ? (
-              <div className="text-xs text-slate-700 space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
-                <p>
-                  <strong>From:</strong> {variation.instruction.instructed_by} •{' '}
-                  <span className="text-slate-500">{formatIndianDateTime(variation.instruction.instructed_at)}</span>
+            {/* Center Delta Pill */}
+            <div className="md:col-span-1 flex items-center justify-center py-1">
+              <div className="rounded-xl bg-brand-500 text-white px-2.5 py-2 text-center shadow-xs">
+                <span className="text-[11px] font-extrabold block whitespace-nowrap">
+                  +{variation.additional_quantity} {variation.unit}
+                </span>
+                <span className="text-[9px] text-white/85 block">Expansion</span>
+              </div>
+            </div>
+
+            {/* Variation Revision */}
+            <div className="md:col-span-5 rounded-2xl bg-[#FFF7F0] border border-[#FFD8B8] p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-brand-700 block">
+                  Variation Revision (v{currentVersion})
+                </span>
+                <p className="text-sm font-bold text-slate-900">{variation.title}</p>
+                <p className="text-xs text-slate-700">
+                  {variation.additional_quantity} {variation.unit} @ {formatINR(variation.unit_rate)} / {variation.unit}
                 </p>
-                <p className="italic text-slate-800">&ldquo;{variation.instruction.text}&rdquo;</p>
-                {variation.instruction.photo_name && (
-                  <p className="text-[11px] text-slate-500">Attachment: {variation.instruction.photo_name}</p>
+                <p className="text-sm font-extrabold text-brand-600">
+                  Impact: +{formatINR(variation.total_amount)}
+                </p>
+              </div>
+
+              <div className="relative h-24 rounded-xl overflow-hidden border border-[#FFD8B8]">
+                {completionPhotos[0] ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={completionPhotos[0].file_url}
+                    alt="Completion preview"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Image
+                    src="/images/hero-renovation.jpg"
+                    alt={variation.title}
+                    fill
+                    className="object-cover"
+                  />
                 )}
               </div>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#EFEAE2] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              {scopeItem
+                ? `Matched to BOQ Item (${scopeItem.item_name}) • Contract rate applied`
+                : 'AI suggestion, human decision • Contractor reviewed'}
+            </span>
+            <Link href={evidenceHref} className="font-bold text-brand-600 hover:text-brand-700">
+              Add Completion Photos →
+            </Link>
+          </div>
+        </div>
+
+        {/* RIGHT: Instruction, Approvals & Smart Controls */}
+        <div className="lg:col-span-5 space-y-4">
+          {/* Written Instruction Proof Card */}
+          <div className="bg-white rounded-3xl border border-[#EFEAE2] p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-slate-900">Written Instruction Proof</h3>
+              <button
+                type="button"
+                onClick={() => setShowRecordDrawer(true)}
+                className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700"
+              >
+                View Record
+                <ExternalLink className="w-3 h-3" />
+              </button>
+            </div>
+
+            {variation.instruction?.text ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <span className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="font-bold text-slate-900 capitalize">
+                    {variation.instruction.channel}
+                  </span>
+                  <span>• {variation.instruction.instructed_by}</span>
+                </div>
+                <p className="text-xs text-slate-700 bg-emerald-50/60 border border-emerald-200/70 rounded-2xl p-3 italic">
+                  &ldquo;{variation.instruction.text}&rdquo;
+                </p>
+              </div>
             ) : (
-              <form onSubmit={handleRecordInstruction} className="space-y-2 bg-rose-50/40 p-3 rounded-xl border border-rose-200">
-                <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5 text-xs text-amber-800 flex items-center justify-between gap-2">
+                <span>Written instruction is missing.</span>
+                <button
+                  type="button"
+                  onClick={() => setShowRecordDrawer(true)}
+                  className="font-bold underline shrink-0"
+                >
+                  Record Now
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Approval Route & Settings */}
+          <div className="bg-white rounded-3xl border border-[#EFEAE2] p-5 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-slate-900">Approval Route &amp; Settings</h3>
+              <span className="text-[11px] font-semibold text-slate-500">v{currentVersion}</span>
+            </div>
+
+            {/* Route Selector */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#FAF7F2] border border-[#EFEAE2]">
+              <button
+                type="button"
+                onClick={() => setRouteMode('single')}
+                className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors ${
+                  routeMode === 'single'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Single Client
+              </button>
+              <button
+                type="button"
+                onClick={() => setRouteMode('multi')}
+                className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors ${
+                  routeMode === 'multi'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Consultant → PM → Client
+              </button>
+            </div>
+
+            {/* Multi-stage progressive controls */}
+            {routeMode === 'multi' && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-[11px] font-semibold text-slate-500">{waitingLabel}</p>
+                <div className="space-y-2">
+                  {approvalChain.map((step) => (
+                    <div
+                      key={step.role}
+                      className="rounded-2xl bg-[#FAF7F2] border border-[#EFEAE2] p-3 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{step.label}</p>
+                        <p className="text-[10px] text-slate-500 capitalize">{step.decision.replace('_', ' ')}</p>
+                      </div>
+                      {step.decision === 'pending' && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleApprovalStepDecision(step.role, 'approve')}
+                            className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleApprovalStepDecision(step.role, 'request_revision')}
+                            className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold"
+                          >
+                            Revise
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Approval Link Generation or Active Link */}
+            {!variation.approval_token ? (
+              <button
+                type="button"
+                onClick={handleGenerateApprovalLink}
+                disabled={generatingToken}
+                className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white text-xs font-bold rounded-full shadow-xs transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {generatingToken ? 'Generating Link...' : 'Generate Approval Link'}
+              </button>
+            ) : (
+              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-emerald-800 truncate">
+                  {isApproved
+                    ? `Approved & Signed • Locked (v${variation.approved_version || currentVersion})`
+                    : '7-day approval link active'}
+                </span>
+                <Link
+                  href={`/approve/${variation.approval_token}`}
+                  target="_blank"
+                  className="font-bold text-emerald-700 hover:underline shrink-0"
+                >
+                  Open Portal →
+                </Link>
+              </div>
+            )}
+
+            {/* Claim Deadline Row + Progressive + Add Deadline Trigger */}
+            <div className="pt-2 border-t border-[#EFEAE2] space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  {noticeInfo.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowDeadlineEditor((prev) => !prev)}
+                  className="font-bold text-brand-600 hover:text-brand-700"
+                >
+                  {showDeadlineEditor ? 'Cancel' : '+ Add Deadline'}
+                </button>
+              </div>
+
+              {showDeadlineEditor && (
+                <div className="rounded-2xl bg-[#FAF7F2] border border-[#EFEAE2] p-3 space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                        Notice Date
+                      </label>
+                      <input
+                        type="date"
+                        value={editingNoticeDate}
+                        onChange={(e) => setEditingNoticeDate(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-[#EFEAE2] bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                        Deadline (Days)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={editingNoticeDays}
+                        onChange={(e) => setEditingNoticeDays(Number(e.target.value))}
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-[#EFEAE2] bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveNoticeSettings}
+                    className="w-full py-2 rounded-full bg-navy-900 text-white text-xs font-bold"
+                  >
+                    Save Deadline
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Minimal Bottom Action Bar */}
+            <div className="pt-2 border-t border-[#EFEAE2] flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                disabled={!variation.approval_token}
+                className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FAF7F2] hover:bg-[#EFEAE2] disabled:opacity-50 border border-[#EFEAE2] text-xs font-bold text-slate-800 px-3"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                {copied ? 'Copied!' : 'Copy Link'}
+              </button>
+
+              {variation.approval_token ? (
+                <a
+                  href={`https://wa.me/?text=${whatsappText}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  Share on WhatsApp
+                </a>
+              ) : (
+                <Link
+                  href={pdfHref}
+                  className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full bg-navy-900 hover:bg-slate-800 text-white text-xs font-bold px-3"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Claim PDF
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* SLIDE-OVER DRAWER: Written Instruction & Human Confirmation Record */}
+      {showRecordDrawer && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex justify-end"
+          onClick={() => setShowRecordDrawer(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white h-full p-6 overflow-y-auto shadow-2xl space-y-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#EFEAE2] pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">Written Instruction Record</h2>
+                <p className="text-xs text-slate-500">Traceable instruction &amp; human sign-off</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRecordDrawer(false)}
+                className="w-8 h-8 rounded-full bg-[#FAF7F2] flex items-center justify-center text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {variation.instruction?.text ? (
+              <div className="rounded-2xl bg-[#FAF7F2] border border-[#EFEAE2] p-4 space-y-2 text-xs">
+                <p>
+                  <strong>Instructed By:</strong> {variation.instruction.instructed_by}
+                </p>
+                <p>
+                  <strong>Channel:</strong> <span className="capitalize">{variation.instruction.channel}</span>
+                </p>
+                <p>
+                  <strong>Date &amp; Time:</strong> {formatIndianDateTime(variation.instruction.instructed_at)}
+                </p>
+                <p className="bg-white p-3 rounded-xl border border-[#EFEAE2] italic">
+                  &ldquo;{variation.instruction.text}&rdquo;
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleRecordInstruction} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Instructed By</label>
                   <input
                     type="text"
                     required
-                    placeholder="Who instructed?"
                     value={instBy}
                     onChange={(e) => setInstBy(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                    placeholder="e.g. Client / Eng. Khalid"
+                    className="w-full px-3 py-2 rounded-xl border border-[#EFEAE2] text-xs"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Channel</label>
                   <select
                     value={instChannel}
                     onChange={(e) => setInstChannel(e.target.value as InstructionChannel)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-[#EFEAE2] text-xs bg-white"
                   >
                     <option value="whatsapp">WhatsApp</option>
                     <option value="email">Email</option>
-                    <option value="site">Site</option>
+                    <option value="site">Site Instruction</option>
                     <option value="verbal">Verbal</option>
                   </select>
                 </div>
-                <textarea
-                  rows={2}
-                  required
-                  placeholder="Instruction text..."
-                  value={instText}
-                  onChange={(e) => setInstText(e.target.value)}
-                  className="w-full p-2 rounded-lg border border-slate-300 text-xs bg-white"
-                />
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Instruction Text</label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={instText}
+                    onChange={(e) => setInstText(e.target.value)}
+                    placeholder="Exact scope instruction..."
+                    className="w-full px-3 py-2 rounded-xl border border-[#EFEAE2] text-xs"
+                  />
+                </div>
                 <button
                   type="submit"
-                  className="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+                  className="w-full py-2.5 rounded-full bg-brand-500 text-white text-xs font-bold"
                 >
                   Save Instruction
                 </button>
               </form>
             )}
 
-            {/* Human Final Decision Gate */}
-            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            {/* Human Confirmation */}
+            <div className="pt-4 border-t border-[#EFEAE2] space-y-3">
+              <div className="flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-brand-600" />
+                <h3 className="text-xs font-extrabold text-slate-900">Human Confirmation</h3>
+              </div>
               {variation.reviewed_confirmed_by ? (
-                <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" />
+                <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                   Reviewed and confirmed by {variation.reviewed_confirmed_by}
-                </span>
+                </p>
               ) : (
-                <div className="flex flex-wrap items-center gap-2 w-full">
+                <div className="flex gap-2">
                   <input
                     type="text"
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
                     placeholder="Reviewer name"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1"
+                    className="flex-1 px-3 py-2 rounded-xl border border-[#EFEAE2] text-xs"
                   />
                   <button
                     type="button"
                     onClick={handleHumanConfirm}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
+                    className="px-4 py-2 rounded-full bg-navy-900 text-white text-xs font-bold"
                   >
-                    Confirm Human Review
+                    Confirm
                   </button>
                 </div>
               )}
             </div>
-          </div>
 
-          {/* 2. Claim Notice Deadline Tracker */}
-          {(() => {
-            const notice = getNoticeStatus(
-              variation.notice_date || variation.created_at,
-              variation.notice_deadline_days,
-              variation.approval_status
-            );
-            return (
-              <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-brand-600" />
-                    Claim Notice Deadline Tracker
-                  </span>
-                  <span title={notice.tooltip} className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${notice.badgeClass}`}>
-                    {notice.label}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">{notice.tooltip}</p>
-                <div className="grid grid-cols-2 gap-2.5 items-end">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                      Notice Date
-                    </label>
-                    <input
-                      type="date"
-                      value={editingNoticeDate}
-                      onChange={(e) => setEditingNoticeDate(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
-                    />
+            {/* Compact Audit Events inside Drawer */}
+            <div className="pt-4 border-t border-[#EFEAE2] space-y-2.5">
+              <h3 className="text-xs font-extrabold text-slate-900">Audit Events ({events.length})</h3>
+              <div className="space-y-2">
+                {events.map((ev) => (
+                  <div key={ev.id} className="rounded-xl bg-[#FAF7F2] border border-[#EFEAE2] p-2.5 text-[11px]">
+                    <p className="font-bold text-slate-800 capitalize">{ev.event_type.replace(/_/g, ' ')}</p>
+                    <p className="text-slate-400">{formatIndianDateTime(ev.created_at)}</p>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                      Deadline (Days)
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={editingNoticeDays}
-                        onChange={(e) => setEditingNoticeDays(Number(e.target.value) || 28)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSaveNoticeSettings}
-                        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold shrink-0"
-                      >
-                        Save
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                ))}
               </div>
-            );
-          })()}
-        </div>
-
-        {/* Multi-Step Approval Chain: Consultant -> Project Manager -> Client */}
-        {(() => {
-          const chain = getApprovalChain(variation);
-          const waitingOn = getWaitingOnLabel(chain);
-          return (
-            <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Multi-Step Approval Chain (v{variation.current_version || 1})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Route: Consultant → Project Manager → Client
-                  </p>
-                </div>
-                <span className="text-xs font-bold px-3 py-1 rounded-full bg-brand-50 text-brand-800 border border-brand-200">
-                  {waitingOn}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {chain.map((step, idx) => {
-                  const isStepApproved = step.decision === 'approve';
-                  const isStepRejected = step.decision === 'reject';
-                  const isStepRevision = step.decision === 'request_revision';
-                  const prevApproved = idx === 0 || chain[idx - 1].decision === 'approve';
-
-                  return (
-                    <div
-                      key={step.role}
-                      className={`p-3.5 rounded-xl border space-y-2 ${
-                        isStepApproved
-                          ? 'bg-emerald-50/60 border-emerald-200'
-                          : isStepRejected
-                            ? 'bg-rose-50/60 border-rose-200'
-                            : isStepRevision
-                              ? 'bg-amber-50/60 border-amber-200'
-                              : 'bg-slate-50 border-slate-200'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">
-                          {idx + 1}. {step.label}
-                        </span>
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
-                          {step.decision.replace('_', ' ')}
-                        </span>
-                      </div>
-
-                      {step.timestamp ? (
-                        <div className="text-[11px] text-slate-600 space-y-0.5">
-                          <p>Date: {formatIndianDateTime(step.timestamp)}</p>
-                          <p>Doc Version: v{step.version}</p>
-                          {step.comment && <p className="italic">&ldquo;{step.comment}&rdquo;</p>}
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          <p className="text-[11px] text-slate-500">
-                            {prevApproved ? 'Ready for review' : 'Waiting for previous step'}
-                          </p>
-                          {prevApproved && (
-                            <div className="flex flex-wrap gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleApprovalStepDecision(step.role, 'approve')}
-                                className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold"
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleApprovalStepDecision(step.role, 'request_revision')}
-                                className="px-2 py-1 rounded bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold"
-                              >
-                                Revision
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleApprovalStepDecision(step.role, 'reject')}
-                                className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold"
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <input
-                type="text"
-                value={stepComment}
-                onChange={(e) => setStepComment(e.target.value)}
-                placeholder="Optional step review comment (applied when clicking Approve / Revision / Reject above)..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50"
-              />
             </div>
-          );
-        })()}
-
-        {/* Evidence Pack Order Checklist */}
-        <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
-          <span className="text-xs font-bold text-slate-900 uppercase tracking-wide block">
-            Standard Evidence Pack Order
-          </span>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px]">
-            {[
-              { n: '1. Written Instruction', ok: Boolean(variation.instruction?.text) },
-              { n: '2. BOQ / Drawing / Spec Ref', ok: Boolean(variation.matched_reference || scopeItem) },
-              { n: '3. Dated Before & After Photos', ok: files.length > 0 },
-              { n: '4. Approval History', ok: getApprovalChain(variation).some((s) => s.decision === 'approve') },
-              { n: '5. Final Amount', ok: Boolean(variation.final_amount ?? variation.total_amount) },
-            ].map((ev) => (
-              <div
-                key={ev.n}
-                className={`p-2 rounded-lg border font-medium ${
-                  ev.ok ? 'bg-white border-emerald-200 text-emerald-800' : 'bg-white/60 border-slate-200 text-slate-500'
-                }`}
-              >
-                {ev.ok ? '✓ ' : '○ '}
-                {ev.n}
-              </div>
-            ))}
           </div>
         </div>
+      )}
 
-        {/* Client Approval Link Box */}
-        <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-brand-500/10 to-amber-500/5 border border-amber-200/80 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <Share2 className="w-4 h-4 text-brand-600" />
-                Secure Client Approval Link (7-Day Validity)
-              </h3>
-              <p className="text-xs text-slate-600">
-                Clients can tap to Approve, Request Revision, or Reject without needing any login.
-              </p>
-            </div>
-
-            {variation.approval_token ? (
-              <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full self-start sm:self-auto">
-                Link Active • Expires in 7 Days
-              </span>
-            ) : (
+      {/* MODAL: Create Next Version (v2+) */}
+      {showReviseModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setShowReviseModal(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-3xl border border-[#EFEAE2] p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-slate-900">
+                Create v{currentVersion + 1} (Locks v{currentVersion})
+              </h2>
               <button
-                onClick={handleGenerateApprovalLink}
-                disabled={generatingToken}
-                className="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition-colors"
+                type="button"
+                onClick={() => setShowReviseModal(false)}
+                className="w-8 h-8 rounded-full bg-[#FAF7F2] flex items-center justify-center"
               >
-                {generatingToken ? 'Generating...' : 'Generate Approval Link'}
+                <X className="w-4 h-4" />
               </button>
-            )}
-          </div>
-
-          {variation.approval_token && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 bg-white p-2 rounded-xl border border-amber-200">
+            </div>
+            <form onSubmit={handleReviseVersion} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Title</label>
                 <input
                   type="text"
-                  readOnly
-                  value={approvalUrl}
-                  className="flex-1 bg-transparent border-none text-xs text-slate-800 font-mono focus:outline-none px-2"
+                  value={revTitle}
+                  onChange={(e) => setRevTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#EFEAE2]"
                 />
-                <button
-                  onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg border border-brand-200 transition-colors"
-                >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? 'Copied!' : 'Copy Link'}
-                </button>
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(
-                    `VaryTrail Variation Approval (${project.project_name}): "${variation.title}" — ${formatINR(variation.total_amount)}. Please review & approve here: ${approvalUrl}`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 transition-colors"
-                >
-                  WhatsApp
-                </a>
-                <Link
-                  href={`/approve/${variation.approval_token}`}
-                  target="_blank"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Test Portal
-                </Link>
               </div>
-
-              {/* Client Decision Audit Card */}
-              {variation.client_decision && (
-                <div
-                  className={`p-3.5 rounded-xl border text-xs space-y-1 ${
-                    variation.client_decision === 'Approved'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : variation.client_decision === 'Rejected'
-                      ? 'bg-rose-50 border-rose-200 text-rose-800'
-                      : 'bg-orange-50 border-orange-200 text-orange-800'
-                  }`}
-                >
-                  <div className="flex items-center justify-between font-bold">
-                    <span>Client Decision: {variation.client_decision}</span>
-                    <span>Signed: {formatIndianDateTime(variation.client_decision_at)}</span>
-                  </div>
-                  {variation.client_comment && (
-                    <p className="text-[11px] italic mt-1">&ldquo;{variation.client_comment}&rdquo;</p>
-                  )}
-                  <p className="text-[10px] opacity-75 font-mono">
-                    Signed Version: v{variation.approved_version}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* SECTION 1 & 2: Work Completion Evidence Upload & Completion Form */}
-        <div className="p-5 sm:p-6 bg-slate-50/70 rounded-2xl border border-slate-200 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Camera className="w-5 h-5 text-teal-600" />
-                Completion Evidence & Sign-Off
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Lock in commercial entitlement and boost Completion Readiness to 100%.
-              </p>
-            </div>
-            {isApproved ? (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full self-start sm:self-auto">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Client Approved • Ready for Completion
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full self-start sm:self-auto">
-                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                Awaiting Client Approval
-              </span>
-            )}
-          </div>
-
-          {/* Requirement 1: Upload Completion Evidence Section (Only show if approval_status = approved) */}
-          {isApproved ? (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <Upload className="w-4 h-4 text-teal-600" />
-                    Upload Completion Evidence Photographs
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Maximum 5 photographs • Max 5 MB each • JPG, PNG, WEBP accepted
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-slate-700 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">
-                  {completionPhotos.length} / 5 Photos Uploaded
-                </span>
-              </div>
-
-              {/* Upload Input Area */}
-              {completionPhotos.length < 5 ? (
-                <div className="border-2 border-dashed border-slate-300 hover:border-teal-500/80 rounded-2xl p-6 text-center bg-white transition-colors">
-                  <input
-                    type="file"
-                    id="completion-multi-upload"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp"
-                    disabled={uploading}
-                    onChange={handleMultipleImageUpload}
-                    className="hidden"
-                  />
-                  <label
-                    htmlFor="completion-multi-upload"
-                    className="cursor-pointer flex flex-col items-center justify-center space-y-2"
-                  >
-                    <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center">
-                      <Camera className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <span className="text-sm font-bold text-slate-900 block">
-                        {uploading ? 'Processing & Uploading...' : 'Select or Capture Completion Photos'}
-                      </span>
-                      <span className="text-xs text-slate-500 block mt-0.5">
-                        Select multiple images (up to {5 - completionPhotos.length} more)
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              ) : (
-                <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-800 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                  <span>Maximum limit of 5 completion photographs reached.</span>
-                </div>
-              )}
-
-              {/* Uploaded Photos Grid */}
-              {completionPhotos.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                    Completion Photos ({completionPhotos.length})
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                    {completionPhotos.map((f, i) => (
-                      <div
-                        key={f.id}
-                        className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square shadow-2xs"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={f.file_url}
-                          alt={f.file_name || 'Completion photo'}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        />
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent p-2 text-white">
-                          <span className="text-[10px] font-bold block truncate">
-                            #{i + 1} {f.file_name}
-                          </span>
-                          <span className="text-[9px] text-slate-300 block">
-                            {formatIndianDateTime(f.uploaded_at)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 space-y-1">
-              <span className="font-bold flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                Completion Evidence Upload Locked
-              </span>
-              <p className="text-[11px] text-amber-800 leading-relaxed">
-                Per contractual audit standards, completion photographs can only be submitted once the client has officially approved the variation order via the secure sign-off link.
-              </p>
-            </div>
-          )}
-
-          {/* Requirement 2: Completion Form */}
-          <div className="pt-4 border-t border-slate-200 space-y-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-brand-600" />
-                Work Completion & Final Commercial Sign-off Form
-              </h3>
-              <p className="text-xs text-slate-500">
-                Record exact execution date, final measured quantity, and final claim billing value.
-              </p>
-            </div>
-
-            <form onSubmit={handleSaveCompletionForm} className="space-y-4 bg-white p-4 sm:p-5 rounded-xl border border-slate-200">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Completion Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={completionDate}
-                    onChange={(e) => setCompletionDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Final Measured Quantity ({variation.unit}) *
-                  </label>
+                  <label className="block font-bold text-slate-700 mb-1">Quantity</label>
                   <input
                     type="number"
-                    step="any"
-                    min="0.1"
-                    required
-                    value={finalQuantity}
-                    onChange={(e) => {
-                      const q = Number(e.target.value);
-                      setFinalQuantity(q);
-                      setFinalAmount(q * (variation.unit_rate || 0));
-                    }}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    step="0.01"
+                    value={revQty}
+                    onChange={(e) => setRevQty(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-[#EFEAE2]"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Final Claim Amount (₹ INR) *
-                  </label>
+                  <label className="block font-bold text-slate-700 mb-1">Unit Rate (₹)</label>
                   <input
                     type="number"
-                    step="any"
-                    min="1"
-                    required
-                    value={finalAmount}
-                    onChange={(e) => setFinalAmount(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    step="0.01"
+                    value={revRate}
+                    onChange={(e) => setRevRate(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-[#EFEAE2]"
                   />
                 </div>
               </div>
-
-              {/* Contractor Completion Confirmation Checkbox */}
-              <div className="pt-2">
-                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100/60 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={contractorConfirmed}
-                    onChange={(e) => setContractorConfirmed(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 text-teal-600 rounded border-slate-300 focus:ring-teal-500"
-                  />
-                  <div className="text-xs">
-                    <span className="font-bold text-slate-900 block">
-                      Contractor Work Completion Confirmation
-                    </span>
-                    <span className="text-slate-500 text-[11px] leading-relaxed">
-                      I confirm that all works described under this variation claim have been fully executed on-site in accordance with approved specifications.
-                    </span>
-                  </div>
-                </label>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Revision Note</label>
+                <input
+                  type="text"
+                  value={revNote}
+                  onChange={(e) => setRevNote(e.target.value)}
+                  placeholder="Reason for revision..."
+                  className="w-full px-3 py-2 rounded-xl border border-[#EFEAE2]"
+                />
               </div>
-
-              <div className="flex items-center justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={savingCompletion}
-                  className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-brand-400" />
-                  {savingCompletion ? 'Saving Completion...' : 'Save & Certify Completion'}
-                </button>
-              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-bold"
+              >
+                Save as v{currentVersion + 1}
+              </button>
             </form>
           </div>
         </div>
-
-        {/* Existing Before Photos Section (if any) */}
-        {beforePhotos.length > 0 && (
-          <div className="space-y-2 pt-1">
-            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-              Pre-Work / Baseline Photographs ({beforePhotos.length})
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {beforePhotos.map((f, i) => (
-                <div
-                  key={f.id}
-                  className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square shadow-2xs"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={f.file_url}
-                    alt={f.file_name || 'Before photo'}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900/90 to-transparent p-2 text-white">
-                    <span className="text-[10px] font-bold block truncate">
-                      Before #{i + 1} {f.file_name}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* SECTION 4 & 5: Billing Status & Generate Evidence-to-Claim PDF */}
-        <div className="pt-6 border-t border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          {/* Requirement 5: Billing Status (Not Billed, Billed, Partially Paid, Paid, Payment Disputed) */}
-          <div className="space-y-1.5">
-            <span className="text-xs font-bold text-slate-700 block">
-              Contract Billing Status:
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {billingOptions.map((bStatus) => {
-                const isSelected =
-                  variation.billing_status?.toLowerCase() === bStatus.toLowerCase() ||
-                  (bStatus === 'Not Billed' && variation.billing_status === 'Unbilled') ||
-                  (bStatus === 'Not Billed' && variation.billing_status === 'not_billed');
-                return (
-                  <button
-                    key={bStatus}
-                    type="button"
-                    onClick={() => handleBillingChange(bStatus)}
-                    className={`text-xs px-3 py-1.5 rounded-lg font-bold transition-all ${
-                      isSelected
-                        ? 'bg-slate-900 text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {bStatus}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Requirement 4: Generate Evidence-to-Claim PDF Button */}
-          <div>
-            {isApproved ? (
-              <Link
-                href={`/projects/${project.id}/variations/${variation.id}/claim-pdf`}
-                className="w-full sm:w-auto bg-gradient-to-r from-brand-500 to-amber-500 hover:from-brand-600 hover:to-amber-600 text-white font-bold text-xs px-5 py-3 rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all active:scale-98"
-              >
-                <FileBadge className="w-4 h-4" />
-                Generate Evidence-to-Claim PDF
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled
-                title="Generate Evidence-to-Claim PDF is only enabled when variation is approved by client"
-                className="w-full sm:w-auto bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed font-bold text-xs px-5 py-3 rounded-xl flex items-center justify-center gap-2"
-              >
-                <FileBadge className="w-4 h-4 text-slate-400" />
-                Generate Claim PDF (Requires Approval)
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
