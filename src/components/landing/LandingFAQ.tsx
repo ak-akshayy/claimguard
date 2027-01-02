@@ -39,43 +39,49 @@ export const LandingFAQ: React.FC = () => {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="bg-[#FAF8F5] py-14 sm:py-20 border-b border-slate-200/80 scroll-mt-16">
+    <section
+      id="faq"
+      className="bg-[#FAF5EE] text-[#171717] py-16 sm:py-24 border-t border-[#EDE3D7] scroll-mt-20"
+    >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
         <Reveal>
-          <div className="space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-widest text-brand-600">
-              Frequently Asked Questions
-            </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#12141A]">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="w-6 h-0.5 bg-[#F47A16] rounded-full" aria-hidden="true" />
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#77736F]">
+                FREQUENTLY ASKED QUESTIONS
+              </span>
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717]">
               Straight answers about how VaryTrail works
             </h2>
           </div>
         </Reveal>
 
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {FAQS.map((item, idx) => {
             const isOpen = openIdx === idx;
             return (
               <div
                 key={item.q}
-                className="rounded-2xl bg-white border border-slate-200 overflow-hidden"
+                className="rounded-2xl bg-white border border-[#EDE3D7] overflow-hidden shadow-2xs"
               >
                 <button
                   type="button"
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 text-sm font-bold text-[#12141A] hover:bg-slate-50/70 transition-colors"
+                  className="w-full min-h-[52px] px-5 py-4 text-left flex items-center justify-between gap-4 text-sm sm:text-base font-bold text-[#171717] hover:bg-[#FAF5EE]/60 transition-colors"
                 >
                   <span>{item.q}</span>
                   <ChevronDown
-                    className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                      isOpen ? 'rotate-180 text-brand-600' : ''
+                    className={`w-4 h-4 text-[#77736F] shrink-0 transition-transform ${
+                      isOpen ? 'rotate-180 text-[#F47A16]' : ''
                     }`}
                     aria-hidden="true"
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+                  <div className="px-5 pb-5 pt-3 text-xs sm:text-sm text-[#77736F] leading-relaxed border-t border-[#EDE3D7]">
                     {item.a}
                   </div>
                 )}

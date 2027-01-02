@@ -2,321 +2,380 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import {
-  CheckCircle2,
-  AlertTriangle,
-  HelpCircle,
-  FileText,
   ArrowRight,
-  ExternalLink,
+  CheckCircle2,
+  HelpCircle,
+  AlertTriangle,
+  ChevronDown,
+  FileSpreadsheet,
+  MessageSquarePlus,
+  Scale,
+  BadgeCheck,
+  FileCheck2,
+  ShieldCheck,
 } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
-import { demoLoginAction } from '@/app/actions/auth-actions';
+import { LANDING_ASSETS } from '@/lib/landing-assets';
+import { Reveal } from './Reveal';
 
-type DemoStepId = 1 | 2 | 3 | 4 | 5;
-
-const DEMO_STEPS: Array<{
-  id: DemoStepId;
-  shortTitle: string;
-  status: string;
-  statusTone: string;
-  title: string;
-  description: string;
-}> = [
-  {
-    id: 1,
-    shortTitle: '01 Agreement',
-    status: 'Baseline Locked',
-    statusTone: 'bg-slate-100 text-slate-800 border-slate-200',
-    title: 'Original BOQ — Sharma Residence (2BHK Renovation)',
-    description:
-      'Three agreed baseline items are locked before work begins so every later change has a clear reference.',
-  },
-  {
-    id: 2,
-    shortTitle: '02 Instruction',
-    status: 'Instruction Recorded',
-    statusTone: 'bg-slate-100 text-slate-800 border-slate-200',
-    title: 'Written Instruction Logged (Not Client Approval)',
-    description:
-      'Who instructed: Amit Sharma • Channel: WhatsApp • Request: "6 additional spotlights and extend false ceiling."',
-  },
-  {
-    id: 3,
-    shortTitle: '03 Compare & Price',
-    status: 'Contractor Review Pending',
-    statusTone: 'bg-amber-50 text-amber-800 border-amber-200',
-    title: 'AI-Assisted Comparison + Contract-Rate Math',
-    description:
-      'Spotlights use BOQ rate (6 × ₹850 = ₹5,100). False ceiling extension flags missing sq. ft. for clarification.',
-  },
-  {
-    id: 4,
-    shortTitle: '04 Approval',
-    status: 'Approval Pending → Client Approved (v1)',
-    statusTone: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    title: 'Version-Specific 7-Day Client Approval Link',
-    description:
-      'Client opens the link without logging in to Approve, Reject, or Request Revision. Approved v1 locks scope and price.',
-  },
-  {
-    id: 5,
-    shortTitle: '05 Completion',
-    status: 'Work Completed → Payment Pending',
-    statusTone: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-    title: 'Completion Photos & Evidence-to-Claim PDF',
-    description:
-      'Contractor uploads after-work photos, confirms final quantity, and exports the ordered Evidence Pack PDF.',
-  },
-];
+type DemoRequestKey = 'spotlights' | 'ceiling';
+type ContractMode = 'remeasurable' | 'lump_sum';
+type StepId = 1 | 2 | 3 | 4 | 5;
 
 export const ProductComparisonPreview: React.FC = () => {
-  const router = useRouter();
-  const { quickDemoLogin } = useAuth();
-  const [activeStep, setActiveStep] = useState<DemoStepId>(3);
-  const [selectedItem, setSelectedItem] = useState<'spotlights' | 'ceiling'>('spotlights');
-  const [demoLoading, setDemoLoading] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState<DemoRequestKey>('spotlights');
+  const [contractMode, setContractMode] = useState<ContractMode>('remeasurable');
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
+  const [activeStep, setActiveStep] = useState<StepId>(3);
 
-  const stepMeta = DEMO_STEPS.find((s) => s.id === activeStep) || DEMO_STEPS[2];
-
-  const handleOpenLiveWorkspace = async () => {
-    try {
-      setDemoLoading(true);
-      const res = await demoLoginAction();
-      if (res.success) {
-        quickDemoLogin();
-        router.push('/dashboard');
-        router.refresh();
-      } else {
-        router.push('/login');
-      }
-    } catch {
-      router.push('/login');
-    } finally {
-      setDemoLoading(false);
-    }
-  };
+  const isSpotlights = selectedRequest === 'spotlights';
 
   return (
-    <section className="bg-[#FAF8F5] py-14 sm:py-20 border-b border-slate-200/80">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="max-w-2xl space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-widest text-brand-600">
-              Interactive Walkthrough • Sample Demonstration
-            </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#12141A]">
-              Explore Sharma Residence step by step
-            </h2>
-          </div>
+    <section
+      id="product"
+      className="bg-[#FAF5EE] text-[#171717] py-16 sm:py-24 scroll-mt-20"
+    >
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+        {/* Section Header */}
+        <Reveal>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2.5">
+                <span className="w-6 h-0.5 bg-[#F47A16] rounded-full" aria-hidden="true" />
+                <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#77736F]">
+                  SEE VARYTRAIL IN ACTION
+                </span>
+              </div>
+              <h2 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#171717]">
+                Know What&apos;s <span className="text-[#F47A16]">Actually Extra.</span>
+              </h2>
+              <p className="text-sm sm:text-base text-[#77736F] leading-relaxed">
+                Interactive sample using <strong className="text-[#171717]">Sharma Residence — 2BHK Renovation</strong>. Switch between requests or contract types to see how VaryTrail checks the agreement first.
+              </p>
+            </div>
 
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 self-start md:self-auto">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-            AI suggestion, human decision
-          </span>
+            {/* Interactive Contract Type Toggle */}
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#EDE3D7] shadow-2xs self-start lg:self-auto">
+              <button
+                type="button"
+                onClick={() => setContractMode('remeasurable')}
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
+                  contractMode === 'remeasurable'
+                    ? 'bg-[#171717] text-white'
+                    : 'text-[#77736F] hover:text-[#171717]'
+                }`}
+              >
+                Remeasurable BOQ
+              </button>
+              <button
+                type="button"
+                onClick={() => setContractMode('lump_sum')}
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
+                  contractMode === 'lump_sum'
+                    ? 'bg-[#171717] text-white'
+                    : 'text-[#77736F] hover:text-[#171717]'
+                }`}
+              >
+                Lump Sum
+              </button>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Request Selector Pills */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setSelectedRequest('spotlights')}
+            className={`min-h-[44px] px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold border transition-all ${
+              isSpotlights
+                ? 'bg-[#F47A16] text-white border-[#F47A16] shadow-sm'
+                : 'bg-white text-[#171717] border-[#EDE3D7] hover:border-[#F47A16]/50'
+            }`}
+          >
+            Request 1: Add 6 additional spotlights
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedRequest('ceiling')}
+            className={`min-h-[44px] px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold border transition-all ${
+              !isSpotlights
+                ? 'bg-[#F47A16] text-white border-[#F47A16] shadow-sm'
+                : 'bg-white text-[#171717] border-[#EDE3D7] hover:border-[#F47A16]/50'
+            }`}
+          >
+            Request 2: False ceiling extension
+          </button>
         </div>
 
-        {/* 5-Step Interactive Stepper */}
-        <div className="flex flex-wrap gap-2">
-          {DEMO_STEPS.map((step) => (
-            <button
-              key={step.id}
-              type="button"
-              onClick={() => setActiveStep(step.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                step.id === activeStep
-                  ? 'bg-[#12141A] text-white border-[#12141A]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              {step.shortTitle}
-            </button>
-          ))}
-        </div>
-
-        {/* Interactive Stage Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-          <div className="px-5 py-3.5 bg-[#12141A] text-white flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold flex items-center gap-2">
-              <FileText className="w-4 h-4 text-brand-400" />
-              {stepMeta.title}
-            </span>
-            <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${stepMeta.statusTone}`}>
-              {stepMeta.status}
-            </span>
-          </div>
-
-          <div className="p-5 sm:p-6 space-y-5">
-            <p className="text-xs sm:text-sm text-slate-600">{stepMeta.description}</p>
-
-            {activeStep === 1 && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">BOQ Item #1</span>
-                  <strong className="text-slate-900 text-sm block mt-0.5">12 electrical points</strong>
-                  <span className="text-slate-600">Rate: ₹850 / point (₹10,200)</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">BOQ Item #2</span>
-                  <strong className="text-slate-900 text-sm block mt-0.5">400 sq. ft. false ceiling</strong>
-                  <span className="text-slate-600">Rate: ₹95 / sq. ft. (₹38,000)</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">BOQ Item #3</span>
-                  <strong className="text-slate-900 text-sm block mt-0.5">1,200 sq. ft. wall painting</strong>
-                  <span className="text-slate-600">Rate: ₹18 / sq. ft. (₹21,600)</span>
-                </div>
-              </div>
-            )}
-
-            {activeStep === 2 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Instruction Record</span>
-                  <p><strong className="text-slate-900">Who:</strong> Amit Sharma (Client)</p>
-                  <p><strong className="text-slate-900">Channel:</strong> WhatsApp message</p>
-                  <p><strong className="text-slate-900">Request:</strong> &ldquo;6 additional spotlights and extend false ceiling.&rdquo;</p>
-                </div>
-                <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase text-amber-800 block">Guardrail Active</span>
-                  <p className="text-amber-950 font-semibold">
-                    Status is &ldquo;Instruction Recorded&rdquo; — NOT Client Approved.
-                  </p>
-                  <p className="text-amber-900">
-                    VaryTrail blocks sending for approval until pricing is reviewed and confirmed by the contractor.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {activeStep === 3 && (
+        {/* 3-Column Visual Comparison: ORIGINAL BOQ -> NEW REQUEST -> VARYTRAIL RESULT */}
+        <Reveal delayMs={60}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch perspective-scene">
+            {/* 1. ORIGINAL BOQ */}
+            <div className="lg:col-span-4 rounded-3xl bg-white border border-[#EDE3D7] p-6 shadow-sm flex flex-col justify-between gap-4">
               <div className="space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedItem('spotlights')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                      selectedItem === 'spotlights'
-                        ? 'bg-brand-50 border-brand-400 text-brand-800'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    Item A: 6 Additional Spotlights
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedItem('ceiling')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                      selectedItem === 'ceiling'
-                        ? 'bg-brand-50 border-brand-400 text-brand-800'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    Item B: Extend False Ceiling
-                  </button>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#77736F]">
+                    01 • ORIGINAL BOQ
+                  </span>
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FAF5EE] border border-[#EDE3D7] text-[#77736F]">
+                    Agreed Baseline
+                  </span>
                 </div>
 
-                {selectedItem === 'spotlights' ? (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                    <div className="lg:col-span-7 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Potential Additional Work
-                        </span>
-                        <span className="text-slate-500 font-semibold">BOQ Ref: 12 points @ ₹850</span>
+                {isSpotlights ? (
+                  <div className="space-y-3">
+                    <h3 className="text-lg font-extrabold text-[#171717]">
+                      Electrical Points
+                    </h3>
+                    <div className="rounded-2xl bg-[#FAF5EE] border border-[#EDE3D7] p-4 space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-[#77736F]">Original Agreement</span>
+                        <strong className="text-[#171717]">12 electrical points</strong>
                       </div>
-                      <p className="text-slate-700">
-                        <strong>Reason:</strong> Request adds 6 new spotlights beyond the 12 electrical points in the original BOQ.
-                      </p>
-                      <p className="font-mono font-bold text-slate-900">
-                        Calculation: 6 × ₹850 = ₹5,100 (Contract rate)
-                      </p>
-                    </div>
-                    <div className="lg:col-span-5 relative h-44 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-                      <Image
-                        src="/screenshots/ai-comparison.png"
-                        alt="VaryTrail AI Scope Comparison screen"
-                        fill
-                        className="object-cover object-top"
-                      />
+                      <div className="flex justify-between">
+                        <span className="text-[#77736F]">Contract Rate</span>
+                        <strong className="text-[#171717]">₹850 per point</strong>
+                      </div>
+                      <div className="flex justify-between pt-2 border-t border-[#EDE3D7]">
+                        <span className="text-[#77736F]">Baseline Total</span>
+                        <strong className="text-[#171717]">₹10,200</strong>
+                      </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
-                        <HelpCircle className="w-3.5 h-3.5" /> Quantity or Specification Change
-                      </span>
-                      <span className="text-slate-500 font-semibold">BOQ Ref: 400 sq. ft. false ceiling</span>
+                  <div className="space-y-3">
+                    <h3 className="text-lg font-extrabold text-[#171717]">
+                      False Ceiling
+                    </h3>
+                    <div className="rounded-2xl bg-[#FAF5EE] border border-[#EDE3D7] p-4 space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-[#77736F]">Original Agreement</span>
+                        <strong className="text-[#171717]">400 sq. ft. gypsum</strong>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[#77736F]">Contract Rate</span>
+                        <strong className="text-[#171717]">₹95 / sq. ft.</strong>
+                      </div>
+                      <div className="flex justify-between pt-2 border-t border-[#EDE3D7]">
+                        <span className="text-[#77736F]">Baseline Total</span>
+                        <strong className="text-[#171717]">₹38,000</strong>
+                      </div>
                     </div>
-                    <p className="text-slate-700">
-                      <strong>Clarification needed:</strong> Exact extended sq. ft. is missing from the request. VaryTrail will not invent a quantity—contractor measures on site first.
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11px] text-[#77736F]">
+                Contract mode: <strong className="text-[#171717]">{contractMode === 'lump_sum' ? 'Lump Sum' : 'Remeasurable BOQ'}</strong>
+              </p>
+            </div>
+
+            {/* 2. NEW REQUEST */}
+            <div className="lg:col-span-4 rounded-3xl bg-white border border-[#EDE3D7] p-6 shadow-sm flex flex-col justify-between gap-4">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#F47A16]">
+                    02 • NEW REQUEST
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#F47A16]" aria-hidden="true" />
+                </div>
+
+                <div className="relative h-28 rounded-2xl overflow-hidden border border-[#EDE3D7]">
+                  <Image
+                    src={LANDING_ASSETS.renovationInterior.src}
+                    alt={LANDING_ASSETS.renovationInterior.alt}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 33vw"
+                    className="object-cover"
+                  />
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#77736F]">
+                    Client Instruction
+                  </p>
+                  <p className="text-base font-extrabold text-[#171717] mt-1">
+                    {isSpotlights
+                      ? '"Add 6 additional spotlights in the drawing room."'
+                      : '"Extend the false ceiling toward the dining passage."'}
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[#77736F]">
+                Logged with sender, date/time, channel &amp; site photo.
+              </p>
+            </div>
+
+            {/* 3. VARYTRAIL RESULT */}
+            <div className="lg:col-span-4 float-card-3d rounded-3xl bg-[#171717] text-white p-6 shadow-xl flex flex-col justify-between gap-4 border border-white/10">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#F47A16]">
+                    03 • VARYTRAIL RESULT
+                  </span>
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-white/80">
+                    AI suggestion, human decision
+                  </span>
+                </div>
+
+                {isSpotlights ? (
+                  contractMode === 'remeasurable' ? (
+                    <div className="space-y-3">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F47A16]/20 border border-[#F47A16]/40 text-[#ff8a4c] text-xs font-bold">
+                        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                        Potential Additional Work
+                      </div>
+
+                      <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2 text-xs">
+                        <div className="flex justify-between text-white/75">
+                          <span>Matched BOQ Rate</span>
+                          <strong className="text-white">₹850 / point</strong>
+                        </div>
+                        <div className="flex justify-between text-white/75">
+                          <span>Calculation</span>
+                          <strong className="text-white">6 × ₹850 = ₹5,100</strong>
+                        </div>
+                        <div className="flex justify-between pt-2 border-t border-white/10 text-sm">
+                          <span className="text-white/80">Proposed Impact</span>
+                          <strong className="text-[#F47A16] font-extrabold">₹5,100</strong>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-white/75">
+                        Status: <strong className="text-white">Pending Contractor Review</strong>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+                        <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                        Needs Clarification (Lump Sum)
+                      </div>
+                      <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
+                        In Lump Sum contracts, extra lighting points are checked against lighting drawings &amp; specs before pricing as additional work.
+                      </p>
+                      <p className="text-xs text-white/75">
+                        Status: <strong className="text-white">Pending Contractor Review</strong>
+                      </p>
+                    </div>
+                  )
+                ) : (
+                  <div className="space-y-3">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+                      <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      Needs Clarification
+                    </div>
+                    <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-1.5 text-xs">
+                      <p className="text-white/70">Reason:</p>
+                      <p className="font-bold text-white text-sm">
+                        Additional quantity must be confirmed.
+                      </p>
+                      <p className="text-white/70 pt-1">
+                        VaryTrail never invents missing sq. ft. measurements. Once measured, it applies the ₹95/sq. ft. BOQ rate.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-white/10 flex items-center gap-2 text-[11px] text-white/70">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#F47A16] shrink-0" aria-hidden="true" />
+                <span>Contractor confirms every figure before sending to client.</span>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Expandable 5-Step Interactive Walkthrough (keeps advanced controls accessible without clutter) */}
+        <div className="rounded-3xl bg-white border border-[#EDE3D7] overflow-hidden shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setWalkthroughOpen((prev) => !prev)}
+            aria-expanded={walkthroughOpen}
+            className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#FAF5EE]/60 transition-colors"
+          >
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#F47A16]">
+                Interactive 5-Step Walkthrough
+              </p>
+              <p className="text-sm font-bold text-[#171717] mt-0.5">
+                Explore Agreement, Instruction, Comparison, Approval &amp; Completion Evidence
+              </p>
+            </div>
+            <ChevronDown
+              className={`w-5 h-5 text-[#77736F] shrink-0 transition-transform ${
+                walkthroughOpen ? 'rotate-180 text-[#F47A16]' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {walkthroughOpen && (
+            <div className="p-5 sm:p-6 border-t border-[#EDE3D7] space-y-5 bg-[#FAF5EE]/40">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { id: 1, label: '01 Agreement', icon: FileSpreadsheet },
+                    { id: 2, label: '02 Instruction', icon: MessageSquarePlus },
+                    { id: 3, label: '03 Compare & Price', icon: Scale },
+                    { id: 4, label: '04 Client Approval', icon: BadgeCheck },
+                    { id: 5, label: '05 Completion', icon: FileCheck2 },
+                  ] as const
+                ).map((tab) => {
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveStep(tab.id)}
+                      className={`px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 border transition-colors ${
+                        activeStep === tab.id
+                          ? 'bg-[#171717] text-white border-[#171717]'
+                          : 'bg-white text-[#171717] border-[#EDE3D7] hover:border-[#F47A16]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-2xl bg-white border border-[#EDE3D7] p-5 text-xs sm:text-sm text-[#77736F] space-y-2">
+                {activeStep === 1 && (
+                  <p>
+                    <strong className="text-[#171717]">Original BOQ Baseline:</strong> 12 electrical points @ ₹850, 400 sq. ft. false ceiling @ ₹95, and 1,200 sq. ft. wall painting @ ₹18.
+                  </p>
+                )}
+                {activeStep === 2 && (
+                  <p>
+                    <strong className="text-[#171717]">Written Instruction Recorded:</strong> Client message logged with sender, date/time, WhatsApp channel, and site ceiling photo.
+                  </p>
+                )}
+                {activeStep === 3 && (
+                  <p>
+                    <strong className="text-[#171717]">Contract-Aware Comparison:</strong> 6 spotlights matched to electrical points (6 × ₹850 = ₹5,100). False ceiling extension flagged as Needs Clarification until exact sq. ft. is measured.
+                  </p>
+                )}
+                {activeStep === 4 && (
+                  <p>
+                    <strong className="text-[#171717]">Version-Locked Approval (v1):</strong> Client reviews the 7-day portal link and approves. Any future price edit creates v2 requiring fresh approval.
+                  </p>
+                )}
+                {activeStep === 5 && (
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                    <p>
+                      <strong className="text-[#171717]">Evidence-to-Claim PDF Pack:</strong> Connects instruction record, BOQ reference, approved v1, before/after photos, completion date, and final amount.
                     </p>
                   </div>
                 )}
               </div>
-            )}
-
-            {activeStep === 4 && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <div className="space-y-1">
-                  <strong className="text-slate-900 text-sm block">
-                    7-Day Version-Locked Client Link (v1)
-                  </strong>
-                  <p className="text-slate-600">
-                    Client can Approve, Reject, or Request Revision without creating an account. Editing price after approval creates v2 and resets approval.
-                  </p>
-                </div>
-                <a
-                  href="/approve/cg_demo_token_sharma2026"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 bg-[#12141A] text-white font-semibold px-4 py-2.5 rounded-xl shrink-0"
-                >
-                  Open Sample Client Link
-                  <ExternalLink className="w-3.5 h-3.5 text-brand-400" />
-                </a>
-              </div>
-            )}
-
-            {activeStep === 5 && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                <div className="lg:col-span-7 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                  <strong className="text-slate-900 text-sm block">
-                    Evidence-to-Claim PDF Pack
-                  </strong>
-                  <p className="text-slate-600 leading-relaxed">
-                    Ordered record: Instruction → BOQ/drawing reference → Client request → AI comparison → Confirmed price → Approved version &amp; timestamp → Before/after photos → Final amount &amp; payment status.
-                  </p>
-                </div>
-                <div className="lg:col-span-5 relative h-44 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-                  <Image
-                    src="/screenshots/claim-pdf.png"
-                    alt="VaryTrail Evidence-to-Claim PDF preview"
-                    fill
-                    className="object-cover object-top"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Footer Action */}
-            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[11px] text-slate-500">
-                Sample demonstration • No backend changes occur until you open the live workspace.
-              </span>
-              <button
-                type="button"
-                onClick={handleOpenLiveWorkspace}
-                disabled={demoLoading}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:text-brand-700"
-              >
-                {demoLoading ? 'Opening...' : 'Try this in the Live Demo'}
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </section>

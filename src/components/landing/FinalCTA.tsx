@@ -1,18 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Sparkles, MessageSquare } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { dataStore } from '@/lib/data-store';
 import { demoLoginAction } from '@/app/actions/auth-actions';
+import { LANDING_ASSETS } from '@/lib/landing-assets';
 import { Reveal } from './Reveal';
 
 export const FinalCTA: React.FC = () => {
   const router = useRouter();
   const { quickDemoLogin } = useAuth();
   const [accountLoading, setAccountLoading] = useState(false);
-  const [projectLoading, setProjectLoading] = useState(false);
 
   const handleExploreDemo = async () => {
     try {
@@ -32,65 +33,49 @@ export const FinalCTA: React.FC = () => {
     }
   };
 
-  const handleLoadDemoProject = async () => {
-    try {
-      setProjectLoading(true);
-      await dataStore.loadDemoProject();
-      const res = await demoLoginAction();
-      if (res.success) {
-        quickDemoLogin();
-        router.push('/dashboard');
-        router.refresh();
-      } else {
-        router.push('/dashboard');
-      }
-    } catch {
-      router.push('/dashboard');
-    } finally {
-      setProjectLoading(false);
-    }
-  };
-
   return (
-    <section className="bg-[#12141A] text-white py-16 sm:py-20 border-b border-white/10">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
+    <section className="relative bg-[#171717] text-white py-20 sm:py-28 overflow-hidden">
+      <Image
+        src={LANDING_ASSETS.completionSite.src}
+        alt={LANDING_ASSETS.completionSite.alt}
+        fill
+        sizes="100vw"
+        className="object-cover object-center opacity-45"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-t from-[#171717] via-[#171717]/80 to-[#171717]/70"
+      />
+
+      <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 text-center">
         <Reveal>
-          <div className="space-y-5">
-            <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Try VaryTrail on a sample project and tell us what you think.
+          <div className="space-y-6">
+            <h2 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+              Extra Work Shouldn&apos;t Become Unpaid Work.
             </h2>
-            <p className="text-sm sm:text-base text-slate-300 max-w-xl mx-auto leading-relaxed">
-              No signup needed. Explore how extra site requests are recorded, priced from your agreement, and signed off before work begins.
+
+            <p className="text-base sm:text-lg text-white/80 max-w-xl mx-auto leading-relaxed">
+              Know what&apos;s extra. Get it approved before you build.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
               <button
                 type="button"
                 onClick={handleExploreDemo}
-                disabled={accountLoading || projectLoading}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-semibold text-sm sm:text-base px-6 py-3.5 rounded-xl shadow-sm transition-colors"
+                disabled={accountLoading}
+                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 bg-[#F47A16] hover:bg-[#ea580c] disabled:opacity-60 text-white font-bold text-xs sm:text-sm uppercase tracking-wider px-7 py-3.5 rounded-full shadow-lg shadow-[#F47A16]/25 transition-colors"
               >
-                {accountLoading ? 'Opening Live Demo...' : 'Explore Live Demo'}
+                {accountLoading ? 'Opening Demo...' : 'TRY DEMO ACCOUNT'}
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
 
-              <button
-                type="button"
-                onClick={handleLoadDemoProject}
-                disabled={accountLoading || projectLoading}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/15 disabled:opacity-60 text-white border border-white/20 font-semibold text-sm sm:text-base px-6 py-3.5 rounded-xl transition-colors"
+              <Link
+                href="/login"
+                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/25 font-bold text-xs sm:text-sm uppercase tracking-wider px-7 py-3.5 rounded-full backdrop-blur-sm transition-colors"
               >
-                <Sparkles className="w-4 h-4 text-brand-400" aria-hidden="true" />
-                {projectLoading ? 'Loading Demo Project...' : 'Load Sample Project (Dubai Villa)'}
-              </button>
-
-              <a
-                href="mailto:feedback@varytrail.in?subject=VaryTrail%20Contractor%20Feedback"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-slate-200 hover:text-white border border-white/15 hover:border-white/30 font-medium text-sm px-5 py-3.5 rounded-xl transition-colors"
-              >
-                <MessageSquare className="w-4 h-4 text-brand-400" aria-hidden="true" />
-                Share Feedback
-              </a>
+                SIGN IN
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
             </div>
           </div>
         </Reveal>

@@ -1,172 +1,115 @@
-'use client';
-
-import React, { useState } from 'react';
-import { Upload, ClipboardList, Scale, CheckSquare, Camera, ArrowRight, ChevronDown } from 'lucide-react';
+import React from 'react';
+import {
+  FileSpreadsheet,
+  MessageSquarePlus,
+  Scale,
+  BadgeCheck,
+  ArrowRight,
+  Info,
+} from 'lucide-react';
 import { Reveal } from './Reveal';
 
 const WORKFLOW_STEPS = [
   {
-    number: '01',
-    title: 'Upload the Original Agreement',
-    icon: Upload,
-    summary: 'Contractor uploads the quotation, BOQ and available drawings or specifications.',
-    detail: 'Supports PDF, CSV/Excel, and image BOQs. Contractor reviews and confirms extracted line items before locking the baseline.',
-    statusLabel: 'Baseline Locked',
+    num: '01',
+    tag: 'UPLOAD',
+    title: 'Upload original agreement',
+    description: 'Upload the original BOQ, quotation and drawings.',
+    preview: 'BOQ + Drawings + Specs baseline',
+    icon: FileSpreadsheet,
   },
   {
-    number: '02',
-    title: 'Record the Instruction',
-    icon: ClipboardList,
-    summary:
-      'Record who instructed the work, date and time, channel (verbal, WhatsApp, email, site), exact request and supporting photos.',
-    detail: 'VaryTrail enforces instruction-first governance: a variation cannot be sent for client approval without a recorded instruction.',
-    statusLabel: 'Instruction Recorded',
+    num: '02',
+    tag: 'RECORD',
+    title: 'Record the instruction',
+    description: "Capture the client's instruction and supporting evidence.",
+    preview: 'Who, channel, timestamp & photo',
+    icon: MessageSquarePlus,
   },
   {
-    number: '03',
-    title: 'Compare and Price',
+    num: '03',
+    tag: 'COMPARE & PRICE',
+    title: 'Compare scope & price',
+    description: 'Check the original scope and calculate the proposed impact using contract rates.',
+    preview: '6 × ₹850 = ₹5,100 (confirmed)',
     icon: Scale,
-    summary:
-      'Compare against the original agreement. Show BOQ references, quantities, contract rates and proposed financial impact.',
-    detail: 'Applies Lump Sum vs. Remeasurable BOQ rules and calculates quantity × contract rate visibly, flagging missing inputs.',
-    statusLabel: 'Contractor Review Pending',
   },
   {
-    number: '04',
-    title: 'Obtain Client Approval',
-    icon: CheckSquare,
-    summary:
-      'Generate a variation document and share its version-specific link. Record client approval, rejection or revision request.',
-    detail: 'Optional Consultant → Project Manager → Client approval chain. Approved v1 locks scope and price; edits create v2.',
-    statusLabel: 'Approval Pending → Client Approved',
+    num: '04',
+    tag: 'GET APPROVAL',
+    title: 'Obtain & lock approval',
+    description: 'Share the variation with the client and preserve their decision.',
+    preview: 'Version-locked 7-day approval link',
+    icon: BadgeCheck,
   },
-  {
-    number: '05',
-    title: 'Document Completion',
-    icon: Camera,
-    summary:
-      'Upload completion photographs, record final quantities and generate the Evidence-to-Claim PDF.',
-    detail: 'Updates Completion Evidence Readiness and exports a chronological Evidence Pack with payment status tracking.',
-    statusLabel: 'Work Completed → Payment Pending',
-  },
-];
-
-const LIFECYCLE_STATUSES = [
-  { label: 'Instruction Recorded', note: 'Request logged (NOT client approval)', tone: 'bg-slate-100 text-slate-800 border-slate-200' },
-  { label: 'Contractor Review Pending', note: 'Human checks AI & rates', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
-  { label: 'Approval Pending', note: 'Waiting on client sign-off', tone: 'bg-orange-50 text-orange-800 border-orange-200' },
-  { label: 'Client Approved', note: 'Version locked (v1)', tone: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  { label: 'Work Completed', note: 'After-photos & final qty', tone: 'bg-teal-50 text-teal-800 border-teal-200' },
-  { label: 'Payment Pending', note: 'Evidence PDF ready to bill', tone: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
 ];
 
 export const HowItWorks: React.FC = () => {
-  const [expandedStep, setExpandedStep] = useState<string>('01');
-
   return (
     <section
       id="how"
-      className="bg-white py-14 sm:py-20 border-b border-slate-200/80 scroll-mt-16"
+      className="bg-[#EDE3D7]/60 text-[#171717] py-16 sm:py-24 border-y border-[#EDE3D7] scroll-mt-20"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
         <Reveal>
-          <div className="max-w-3xl space-y-2.5">
-            <span className="text-xs font-semibold uppercase tracking-widest text-brand-600">
-              Complete Workflow
-            </span>
-            <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#12141A]">
-              From an informal request to a documented variation.
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              VaryTrail connects the original agreement, client instruction, proposed pricing, approval and completion evidence. Click any step to inspect how it works.
-            </p>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2.5">
+                <span className="w-6 h-0.5 bg-[#F47A16] rounded-full" aria-hidden="true" />
+                <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#77736F]">
+                  THE VARYTRAIL WORKFLOW
+                </span>
+              </div>
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717]">
+                From Site Request to Approved Variation.
+              </h2>
+            </div>
+
+            <div className="inline-flex items-center gap-2 rounded-full bg-white border border-[#EDE3D7] px-4 py-2 text-xs font-semibold text-[#77736F] self-start md:self-auto">
+              <Info className="w-3.5 h-3.5 text-[#F47A16] shrink-0" aria-hidden="true" />
+              <span>Instruction Recorded ≠ Client Approval</span>
+            </div>
           </div>
         </Reveal>
 
-        {/* Connected Expandable 5-Step Timeline */}
-        <Reveal delayMs={60}>
-          <ol className="grid grid-cols-1 md:grid-cols-5 gap-3.5">
-            {WORKFLOW_STEPS.map((step) => {
-              const Icon = step.icon;
-              const isExpanded = expandedStep === step.number;
-              return (
-                <li key={step.number}>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedStep(isExpanded ? '' : step.number)}
-                    aria-expanded={isExpanded}
-                    className={`w-full h-full text-left rounded-2xl border p-5 flex flex-col justify-between gap-3 transition-all ${
-                      isExpanded
-                        ? 'bg-white border-brand-500 ring-2 ring-brand-500/15 shadow-xs'
-                        : 'bg-[#FAF8F5] border-slate-200/90 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#12141A] text-brand-400 font-display font-extrabold text-xs">
-                          {step.number}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <Icon className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                              isExpanded ? 'rotate-180 text-brand-600' : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </div>
-                      </div>
-                      <h3 className="font-display text-sm font-bold text-[#12141A] leading-snug">
-                        {step.title}
-                      </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {step.summary}
-                      </p>
-                      {isExpanded && (
-                        <p className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 leading-relaxed">
-                          {step.detail}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="pt-2.5 border-t border-slate-200/80">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-brand-700">
-                        {step.statusLabel}
+        {/* Horizontal 4-Stage Connected Sequence */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+          {WORKFLOW_STEPS.map((step, idx) => {
+            const Icon = step.icon;
+            return (
+              <Reveal key={step.num} delayMs={idx * 70}>
+                <div className="relative h-full rounded-3xl bg-white border border-[#EDE3D7] p-6 shadow-sm hover:shadow-md hover:border-[#F47A16]/40 transition-all flex flex-col justify-between gap-5">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-[#F47A16] bg-[#FFF3E8] px-3 py-1 rounded-full">
+                        {step.num} — {step.tag}
+                      </span>
+                      <span className="w-9 h-9 rounded-xl bg-[#FAF5EE] border border-[#EDE3D7] flex items-center justify-center text-[#171717]">
+                        <Icon className="w-4 h-4" aria-hidden="true" />
                       </span>
                     </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </Reveal>
 
-        {/* Clear Status Distinction Strip */}
-        <Reveal delayMs={90}>
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                Clear Status Distinction (Instruction ≠ Client Approval)
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Recording an instruction never counts as client approval.
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {LIFECYCLE_STATUSES.map((st, idx) => (
-                <React.Fragment key={st.label}>
-                  <div className={`px-3 py-1.5 rounded-xl border text-xs ${st.tone}`}>
-                    <strong className="font-bold block leading-tight">{st.label}</strong>
-                    <span className="text-[10px] opacity-80">{st.note}</span>
+                    <div>
+                      <h3 className="text-base sm:text-lg font-extrabold text-[#171717]">
+                        {step.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[#77736F] mt-1.5 leading-relaxed">
+                        {step.description}
+                      </p>
+                    </div>
                   </div>
-                  {idx < LIFECYCLE_STATUSES.length - 1 && (
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 hidden sm:block shrink-0" aria-hidden="true" />
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-        </Reveal>
+
+                  <div className="pt-3 border-t border-[#EDE3D7] flex items-center justify-between gap-2 text-[11px] font-semibold text-[#171717]">
+                    <span>{step.preview}</span>
+                    {idx < WORKFLOW_STEPS.length - 1 && (
+                      <ArrowRight className="hidden lg:block w-3.5 h-3.5 text-[#F47A16] shrink-0" aria-hidden="true" />
+                    )}
+                  </div>
+                </div>
+              </Reveal>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
